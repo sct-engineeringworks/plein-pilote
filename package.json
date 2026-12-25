@@ -1,0 +1,11 @@
+{
+  "name": "plein-pilote",
+  "private": true,
+  "type": "module",
+  "description": "Conseils pour faire le plein au meilleur moment dans le Grand Montréal",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "collecte": "node collecte/collecter.mjs"
+  },
+  "engines": { "node": ">=20" }
+}
