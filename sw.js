@@ -1,5 +1,5 @@
 // Service worker : appli disponible hors connexion, notifications.
-const VERSION = 'pp-1.0.1';
+const VERSION = 'pp-1.0.2';
 const COQUILLE = [
   './', 'index.html', 'manifest.webmanifest',
   'app/styles.css', 'app/main.js', 'app/config.js', 'app/outils.js', 'app/etat.js', 'app/donnees.js', 'app/github.js', 'app/notifications.js', 'app/courbe.js',

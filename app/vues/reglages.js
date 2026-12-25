@@ -6,7 +6,7 @@ import {
 } from '../etat.js';
 import { pushPossible, permission, demanderEtAbonner, abonnementActuel, desabonner } from '../notifications.js';
 import { URL_JETON, VERSION, DEPOT } from '../config.js';
-import { local } from '../../moteur/temps.mjs';
+import { local, plusJours } from '../../moteur/temps.mjs';
 import * as F from '../../moteur/format.mjs';
 
 const HEURES = [];
@@ -38,9 +38,11 @@ function sectionDepot(rendre) {
       h('div', { class: 'ligne' }, h('span', { class: 'icone-ligne', style: { color: 'var(--plein)' } }, icone('coche')),
         h('div', { class: 'corps' }, h('div', { class: 'titre' }, `Relié à ${DEPOT.prive}`),
           h('div', { class: 'detail' }, etat.synchro === 'erreur' ? 'Dernier enregistrement en échec : réglages gardés sur l’appareil.' : etat.synchro === 'en_cours' ? 'Enregistrement…' : 'Réglages et pleins synchronisés.'))),
-      exp
-        ? champ('Jeton valable jusqu’au', jours !== null && jours <= 7 ? `Il expire dans ${Math.max(jours, 0)} jour${jours > 1 ? 's' : ''} : crée-en un nouveau.` : null, h('span', { class: `puce ${jours !== null && jours <= 7 ? 'attention' : ''}` }, dateCourte(exp)))
-        : champ('Expiration du jeton', 'Indique-la : l’appli et les notifications te rappelleront de le renouveler.', entreeDate),
+      champ('Jeton valable jusqu’au',
+        !exp ? 'Indique la date affichée par GitHub : l’appli et les notifications te rappelleront de le renouveler.'
+          : jours !== null && jours <= 7 ? `Il expire dans ${Math.max(jours, 0)} jour${jours > 1 ? 's' : ''} : crée-en un nouveau.`
+            : 'Corrige la date si GitHub en affiche une autre.',
+        entreeDate),
       h('div', { class: 'champ' },
         h('button', { class: 'lien', onclick: () => { deconnecter(); toast('Appareil délié du dépôt privé.'); } }, 'Délier cet appareil'),
         h('button', { class: 'lien', onclick: () => { deconnecter(); rendre(); setTimeout(() => document.querySelector('#jeton')?.focus(), 50); } }, 'Changer de jeton')));
@@ -52,8 +54,11 @@ function sectionDepot(rendre) {
       bouton.disabled = true;
       try {
         const info = await connecter(entree.value);
-        if (info.expiration) modifierReglages((r) => { r.jeton_expiration = info.expiration.slice(0, 10); });
-        toast('Appli reliée à ton dépôt privé.');
+        // GitHub ne laisse pas une page web lire la date d'expiration : on retient la durée prévue par le lien (366 jours).
+        const fin = info.expiration ? info.expiration.slice(0, 10) : plusJours(local().date, 366);
+        if (!info.expiration) definirExpiration(new Date(`${fin}T12:00:00`).toISOString());
+        modifierReglages((r) => { r.jeton_expiration = fin; });
+        toast(`Appli reliée à ton dépôt privé. Jeton valable jusqu’au ${dateCourte(fin)}.`, 5000);
       } catch (e) {
         toast(e.message, 6000);
       } finally {

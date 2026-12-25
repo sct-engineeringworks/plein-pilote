@@ -63,7 +63,7 @@ function blocCaa() {
         h('div', { class: 'corps' }, h('div', { class: 'titre' }, nom), h('div', { class: 'detail' }, `Affiché ${F.prix(r.moyen)} · réaliste ${F.prix(r.realiste)}`)),
         h('div', { class: 'fin' }, h('span', { class: `puce ${ecart >= 5 ? 'hausse' : ecart <= -5 ? 'attention' : 'ok'}` }, F.ecart(ecart))));
     })),
-    h('p', { class: 'tres-discret', style: { margin: '0 6px 12px' } }, `Données de CAA-Québec du ${jour ? F.date(jour) : '—'}. Au-dessus du prix réaliste de 5 ¢ ou plus : attends si tu peux. En dessous : une remontée est possible.`),
+    h('p', { class: 'tres-discret', style: { margin: '0 6px 12px' } }, `Données de CAA-Québec du ${jour ? F.date(jour).replace(/\.$/, '') : '—'}. Au-dessus du prix réaliste de 5 ¢ ou plus : attends si tu peux. En dessous : une remontée est possible.`),
   ];
 }
 
