@@ -65,3 +65,13 @@ export function notifProbleme(source) {
 export function notifEssai(nomAppareil) {
   return { type: 'essai', titre: 'Plein Pilote', corps: `Les notifications fonctionnent sur ${nomAppareil || 'cet appareil'}.`, tag: 'essai' };
 }
+
+export function notifJeton(expiration, jours) {
+  const quand = jours < 0 ? 'a expiré' : jours === 0 ? 'expire aujourd’hui' : jours === 1 ? 'expire demain' : `expire le ${F.date(expiration)}`;
+  return {
+    type: 'jeton',
+    titre: 'Jeton GitHub à renouveler',
+    corps: `Le jeton qui relie l’appli à ton dépôt privé ${quand}. Crée-en un nouveau dans Réglages : les alertes continuent en attendant.`,
+    tag: 'jeton',
+  };
+}

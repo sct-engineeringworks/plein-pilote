@@ -116,6 +116,27 @@ function sectionNotifications(rendre) {
         interrupteur(a.actif !== false, async (oui) => { try { await modifierAbonnement(a.id, { actif: oui }); } catch (e) { toast(e.message); } }, `Notifications sur ${a.nom}`),
         h('button', { class: 'fermer', style: { border: 0, background: 'var(--carte-2)', width: '30px', height: '30px', borderRadius: '50%', cursor: 'pointer', color: 'var(--texte-2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }, 'aria-label': `Retirer ${a.nom}`,
           onclick: async () => { try { await modifierAbonnement(a.id, { supprime: true }); toast(`${a.nom} retiré.`); } catch (e) { toast(e.message); } } }, icone('poubelle')))))) : null,
+    derniersEnvois(),
+  ];
+}
+
+/** Les 5 dernières notifications envoyées par le programme d'alertes (essais compris). */
+function derniersEnvois() {
+  const envois = [...(etat.prive.journal?.envois ?? []), ...(etat.prive.essais?.envois ?? [])]
+    .filter((n) => n?.quand)
+    .sort((a, b) => b.quand.localeCompare(a.quand))
+    .slice(0, 5);
+  if (!envois.length) return h('p', { class: 'tres-discret', style: { margin: '0 6px 12px' } }, 'Aucune notification envoyée pour l’instant.');
+  const quand = (iso) => {
+    const l = local(new Date(iso));
+    const auj = local().date;
+    return `${l.date === auj ? 'Aujourd’hui' : F.date(l.date, { jour: true })} à ${F.heure(l.heure)}`;
+  };
+  return [
+    h('div', { class: 'tres-discret', style: { margin: '4px 6px 6px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' } }, 'Dernières notifications'),
+    h('div', { class: 'liste' }, ...envois.map((n) => champ(n.titre,
+      `${quand(n.quand)} · ${n.appareils ? `reçue par ${n.recus ?? 0} appareil${(n.recus ?? 0) > 1 ? 's' : ''} sur ${n.appareils}` : 'aucun appareil abonné'}${n.erreurs?.length ? ` · ${n.erreurs[0]}` : ''}`,
+      null))),
   ];
 }
 

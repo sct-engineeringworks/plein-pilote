@@ -75,7 +75,7 @@ function blocMesures() {
     .sort((a, b) => a.date.localeCompare(b.date));
   if (!liste.length) return h('div', { class: 'encadre' }, icone('calendrier'), 'Aucune mesure au calendrier. Claude vérifie les annonces le lundi et le jeudi.');
   return h('div', { class: 'liste' }, ...liste.map((m) => {
-    const effet = effetPompe(m);
+    const effet = effetPompe(m, etat.reglages.carburant);
     const passee = m.date < ici.date || (m.date === ici.date && ici.minutes >= 1);
     return h('div', { class: 'ligne', style: passee ? { opacity: 0.6 } : {} },
       h('div', { class: 'chiffre', style: { padding: '6px 8px', textAlign: 'center', minWidth: '58px' } },

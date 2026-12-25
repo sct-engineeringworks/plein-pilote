@@ -19,7 +19,7 @@ export const etat = {
   reglages: reglagesComplets(lireLocal(CLES.reglages, {})),
   prive: {
     connecte: false, depot: null, sha: {}, charge: false, erreur: null,
-    pleins: lireLocal(CLES.pleins, []), mesures: [], gaswizard: null, caa: null, calibrage: null, journal: null, abonnements: [],
+    pleins: lireLocal(CLES.pleins, []), mesures: [], gaswizard: null, caa: null, calibrage: null, journal: null, essais: null, abonnements: [],
   },
   synchro: 'locale',
   position: null,
@@ -154,7 +154,7 @@ export function deconnecter() {
 export async function chargerPrive() {
   const d = etat.prive.depot;
   if (!d) return;
-  const fichiers = ['reglages.json', 'pleins.json', 'mesures.json', 'lectures/gaswizard.json', 'lectures/caa.json', 'calibrage.json', 'etat/journal.json', 'abonnements.json'];
+  const fichiers = ['reglages.json', 'pleins.json', 'mesures.json', 'lectures/gaswizard.json', 'lectures/caa.json', 'calibrage.json', 'etat/journal.json', 'abonnements.json', 'etat/essais.json'];
   const res = await Promise.allSettled(fichiers.map((f) => d.lire(f)));
   const val = (i) => (res[i].status === 'fulfilled' ? res[i].value : { donnees: null, sha: undefined });
   const echec = res.find((r) => r.status === 'rejected');
@@ -197,6 +197,7 @@ export async function chargerPrive() {
   etat.prive.calibrage = val(5).donnees;
   etat.prive.journal = val(6).donnees;
   etat.prive.abonnements = val(7).donnees?.abonnements ?? [];
+  etat.prive.essais = val(8).donnees;
   etat.prive.charge = true;
   etat.prive.erreur = echec ? echec.reason?.message ?? 'Lecture partielle du dépôt privé.' : null;
   signaler('prive');

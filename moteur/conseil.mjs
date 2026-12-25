@@ -75,8 +75,13 @@ export function reglagesComplets(r) {
   return out;
 }
 
-/** Effet d'une mesure à la pompe, en ¢/L, taxes de vente comprises. */
-export function effetPompe(m) {
+/**
+ * Effet d'une mesure à la pompe, en ¢/L, taxes de vente comprises.
+ * Une mesure peut préciser sa variation par carburant (variations_taxe), sinon variation_taxe vaut pour tous.
+ */
+export function effetPompe(m, carburant = 'regulier') {
+  if (Number.isFinite(m?.effets_pompe?.[carburant])) return m.effets_pompe[carburant];
+  if (Number.isFinite(m?.variations_taxe?.[carburant])) return arrondi(m.variations_taxe[carburant] * TAXES_VENTE);
   if (Number.isFinite(m?.effet_pompe)) return m.effet_pompe;
   if (Number.isFinite(m?.variation_taxe)) return arrondi(m.variation_taxe * TAXES_VENTE);
   return null;
@@ -178,13 +183,13 @@ export function meilleuresParSecteur(liste, reglages) {
 }
 
 /** Prochaine mesure fiscale (non annulée), avec le nombre de jours avant son entrée en vigueur. */
-export function prochaineMesure(mesures, ici) {
+export function prochaineMesure(mesures, ici, carburant = 'regulier') {
   const liste = (Array.isArray(mesures) ? mesures : mesures?.mesures ?? [])
-    .filter((m) => m && m.date && m.statut !== 'annulée' && effetPompe(m) !== null)
+    .filter((m) => m && m.date && m.statut !== 'annulée' && effetPompe(m, carburant) !== null)
     .filter((m) => m.date > ici.date || (m.date === ici.date && ici.minutes < enMinutes(m.heure ?? '00:01')))
     .sort((a, b) => a.date.localeCompare(b.date));
   const m = liste[0];
-  return m ? { ...m, effet: effetPompe(m), jours: ecartJours(ici.date, m.date), heure: m.heure ?? '00:01' } : null;
+  return m ? { ...m, effet: effetPompe(m, carburant), jours: ecartJours(ici.date, m.date), heure: m.heure ?? '00:01' } : null;
 }
 
 /** Pause après « J'ai fait le plein ». */
@@ -274,7 +279,7 @@ export function calculerConseil(entree) {
   const parSecteur = meilleuresParSecteur(liste, r);
   const regie = etatRegie(entree.collecte, maintenant);
 
-  const mesure = prochaineMesure(entree.mesures, ici);
+  const mesure = prochaineMesure(entree.mesures, ici, r.carburant);
   const mesureProche = mesure && mesure.jours <= 3 && Math.abs(mesure.effet) >= seuils.mesure ? mesure : null;
   const pause = etatPause(entree.pleins, r, ici);
   const gw = signalGasWizard(entree.gaswizard, ici, r.carburant, seuils);

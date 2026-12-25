@@ -75,6 +75,10 @@ test('station : un détour ne vaut que s’il rapporte plus de 1 $ net', () => {
 test('mesure : effet à la pompe avec TPS et TVQ', () => {
   assert.equal(effetPompe({ variation_taxe: -7 }), -8);
   assert.equal(effetPompe({ variation_taxe: 5 }), 5.7);
+  const accise = { variation_taxe: 5, variations_taxe: { regulier: 5, super: 5, diesel: 2 } };
+  assert.equal(effetPompe(accise, 'diesel'), 2.3);
+  assert.equal(effetPompe(accise, 'super'), 5.7);
+  assert.equal(effetPompe({ variation_taxe: -7 }, 'diesel'), -8);
 });
 
 test('règle 1 : baisse de taxe dans 3 jours -> mets le minimum, même en pause', () => {

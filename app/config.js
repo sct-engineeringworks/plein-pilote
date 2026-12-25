@@ -1,5 +1,5 @@
 // Réglages fixes de l'appli.
-export const VERSION = '1.0.0';
+export const VERSION = '1.0.1';
 export const DEPOT = { proprietaire: 'sct-engineeringworks', public: 'plein-pilote', prive: 'plein-pilote-prive', branche: 'main' };
 // Les prix viennent directement du dépôt public (frais à 5 minutes près) ; la copie servie avec l'appli sert de secours.
 export const URL_DONNEES = `https://raw.githubusercontent.com/${DEPOT.proprietaire}/${DEPOT.public}/${DEPOT.branche}/donnees/`;
