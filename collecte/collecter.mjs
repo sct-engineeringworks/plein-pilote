@@ -112,6 +112,7 @@ async function principal() {
     ecrire('recent.json', jsonParLigne({ unite: 'minutes depuis 1970 (UTC), prix en ¢/L : régulier, super, diesel' }, recent));
   }
 
+  etat.premiere_collecte ??= maintenant.toISOString();
   Object.assign(etat, {
     dernier_resultat: 'ok', generation, etag: res.etag,
     stations_quebec: toutes.length, stations_zone: zone.length, variations: variations.length,
@@ -122,6 +123,8 @@ async function principal() {
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `variations=${variations.length}\nheure=${ici.date} ${ici.heure}\n`);
   if (!etat.metadonnees_vues) {
     console.log('Métadonnées du fichier :', JSON.stringify(res.geo.metadata));
+    etat.metadonnees_vues = true;
+    ecrire('etat.json', JSON.stringify(etat, null, 1) + '\n');
   }
 }
 

@@ -1,0 +1,36 @@
+name: Publication de l'appli
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'sw.js', 'manifest.webmanifest', 'app/**', 'moteur/**', 'icones/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '17 9 * * *'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assembler le site
+        run: |
+          mkdir -p _site/donnees
+          cp -r index.html sw.js manifest.webmanifest .nojekyll app moteur icones _site/
+          # Copie de secours des prix (l'appli lit d'abord la version la plus fraîche du dépôt)
+          cp donnees/stations.json donnees/actuel.json donnees/recent.json donnees/etat.json _site/donnees/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploiement
+        uses: actions/deploy-pages@v4

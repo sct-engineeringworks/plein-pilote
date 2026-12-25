@@ -36,6 +36,26 @@ export function villeDe(adresse) {
   return morceaux.length > 1 ? morceaux.at(-1).trim() : '';
 }
 
+const PETITS_MOTS = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'sur', 'en', 'aux', 'au', 'et', 'l', 'd']);
+/** « SAINT-JEAN-SUR-RICHELIEU » -> « Saint-Jean-sur-Richelieu » ; retire « (ville & paroisse) ». */
+export function joliNom(nom) {
+  let s = String(nom ?? '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+  if (s && s === s.toUpperCase() && /\p{Lu}/u.test(s)) {
+    s = s.toLowerCase().replace(/\p{L}+/gu, (mot, i, tout) => {
+      const apresApostrophe = i > 0 && /['’]/.test(tout[i - 1]);
+      if (i > 0 && !apresApostrophe && PETITS_MOTS.has(mot)) return mot;
+      return mot[0].toUpperCase() + mot.slice(1);
+    });
+  }
+  return s;
+}
+
+/** Partie de l'adresse avant la ville. */
+export function rueDe(adresse) {
+  const morceaux = String(adresse ?? '').split(',');
+  return (morceaux.length > 1 ? morceaux.slice(0, -1).join(',') : morceaux[0]).trim();
+}
+
 /** « 159.4¢ » -> 159.4 ; null si absent ou invraisemblable. */
 export function lirePrix(texte) {
   if (texte === null || texte === undefined) return null;
@@ -83,13 +103,13 @@ export function lireStation(f) {
     const type = TYPES[normaliser(x?.GasType)];
     if (type && x?.IsAvailable !== false) prix[type] = lirePrix(x?.Price);
   }
-  const ville = villeDe(p.Address);
+  const ville = joliNom(villeDe(p.Address));
   const banniere = String(p.brand ?? '').trim();
   return {
     cle: cleStation(p.Address, p.PostalCode),
     nom: String(p.Name ?? '').trim(),
     banniere: !banniere || /^aucun/i.test(banniere) ? '' : banniere,
-    adresse: String(p.Address ?? '').trim(),
+    adresse: rueDe(p.Address),
     ville,
     cp: String(p.PostalCode ?? '').trim().toUpperCase(),
     region: String(p.Region ?? '').trim(),

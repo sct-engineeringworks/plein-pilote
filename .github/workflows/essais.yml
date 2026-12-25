@@ -1,0 +1,18 @@
+name: Essais
+on:
+  push:
+    branches: [main]
+    paths: ['moteur/**', 'collecte/**', 'tests/**', '.github/workflows/essais.yml']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  essais:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
