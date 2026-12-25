@@ -5,8 +5,14 @@ name: Horloge
 # dépôt privé, sauf si leur horaire normal vient déjà de les lancer.
 # Sans minuterie réglée sur l'environnement, l'horloge s'arrête d'elle-même après un passage.
 # Les alertes demandent le secret PP_JETON_ALERTES (jeton limité à plein-pilote-prive, permission Actions).
+# Après une modification de ce fichier (ou sur demande), le jeton est vérifié par une simulation, même avant 13 h.
 on:
   workflow_dispatch:
+    inputs:
+      essai:
+        description: "Avant 13 h : vérifier le jeton des alertes (simulation dans le dépôt privé, rien n'est envoyé)"
+        type: boolean
+        default: false
   schedule:
     - cron: '41 */2 * * *'
   push:
@@ -55,10 +61,21 @@ jobs:
         if: always()
         env:
           GH_TOKEN: ${{ secrets.PP_JETON_ALERTES }}
+          ESSAI: ${{ inputs.essai }}
         run: |
           if [ -z "$GH_TOKEN" ]; then echo "Secret PP_JETON_ALERTES absent : alertes non lancées."; exit 0; fi
           heure=$(TZ=America/Toronto date +%-H)
-          if [ "$heure" -lt 13 ]; then echo "Hors de la plage des alertes ($heure h)."; exit 0; fi
+          if [ "$heure" -lt 13 ]; then
+            if [ "$GITHUB_EVENT_NAME" = push ] || [ "$ESSAI" = true ]; then
+              etat=$(gh api "repos/$PRIVE/actions/workflows/alertes.yml" --jq .state) || { echo "::error::Jeton refusé : il doit viser plein-pilote-prive avec la permission Actions."; exit 1; }
+              gh workflow run alertes.yml -R "$PRIVE" --ref main -f mode=simulation \
+                && echo "Essai du jeton réussi : workflow Alertes « $etat », simulation lancée dans le dépôt privé." \
+                || { echo "::error::Jeton sans droit d'écriture sur Actions : impossible de lancer les alertes."; exit 1; }
+            else
+              echo "Hors de la plage des alertes ($heure h)."
+            fi
+            exit 0
+          fi
           dernier=$(gh api "repos/$PRIVE/actions/workflows/alertes.yml/runs?per_page=10" --jq '[.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch")][0].created_at // empty')
           if [ -n "$dernier" ] && [ $(( $(date +%s) - $(date -d "$dernier" +%s) )) -lt 600 ]; then
             echo "Alertes déjà lancées à $dernier."
