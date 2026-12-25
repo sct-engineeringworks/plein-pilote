@@ -2,7 +2,7 @@ name: Horloge
 # Déclencheur de secours, qui ne dépend pas de l'horaire de GitHub (parfois en retard ou muet pour un compte neuf).
 # Chaque passage attend 14 minutes grâce à la minuterie de l'environnement « horloge » (attente non facturée),
 # relance aussitôt l'horloge, puis lance la collecte et, de 13 h à minuit (heure de Montréal), les alertes du
-# dépôt privé, sauf si leur horaire normal vient déjà de les lancer.
+# dépôt privé (sauf si elles viennent d'être lancées, il y a moins de 3 minutes).
 # Sans minuterie réglée sur l'environnement, l'horloge s'arrête d'elle-même après un passage.
 # Les alertes demandent le secret PP_JETON_ALERTES (jeton limité à plein-pilote-prive, permission Actions).
 # Après une modification de ce fichier (ou sur demande), le jeton est vérifié par une simulation, même avant 13 h.
@@ -76,8 +76,8 @@ jobs:
             fi
             exit 0
           fi
-          dernier=$(gh api "repos/$PRIVE/actions/workflows/alertes.yml/runs?per_page=10" --jq '[.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch")][0].created_at // empty')
-          if [ -n "$dernier" ] && [ $(( $(date +%s) - $(date -d "$dernier" +%s) )) -lt 600 ]; then
+          dernier=$(gh api "repos/$PRIVE/actions/workflows/alertes.yml/runs?event=workflow_dispatch&per_page=1" --jq '.workflow_runs[0].created_at // empty')
+          if [ -n "$dernier" ] && [ $(( $(date +%s) - $(date -d "$dernier" +%s) )) -lt 180 ]; then
             echo "Alertes déjà lancées à $dernier."
           else
             gh workflow run alertes.yml -R "$PRIVE" --ref main -f mode=normal && echo "Alertes lancées."
