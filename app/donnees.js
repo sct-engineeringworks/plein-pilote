@@ -1,5 +1,7 @@
 // Données publiques : registre des stations, prix actuels, variations des 7 derniers jours.
 import { URL_DONNEES, URL_DONNEES_SECOURS } from './config.js';
+import { SOURCE_REGIE } from '../moteur/stations.mjs';
+import { collecteAncienne, prixDepuisRegie, completerRecent } from '../moteur/regie.mjs';
 
 async function lire(nom) {
   let derniereErreur;
@@ -15,6 +17,12 @@ async function lire(nom) {
   throw derniereErreur ?? new Error(`Lecture impossible : ${nom}`);
 }
 
+function bannieres(stations) {
+  const compte = {};
+  for (const st of Object.values(stations)) if (st.b) compte[st.b] = (compte[st.b] ?? 0) + 1;
+  return Object.entries(compte).sort((a, b) => b[1] - a[1]).map(([nom, n]) => ({ nom, n }));
+}
+
 export async function chargerPublic() {
   const [stations, actuel, recent, etat] = await Promise.all([
     lire('stations.json'),
@@ -22,8 +30,6 @@ export async function chargerPublic() {
     lire('recent.json').catch(() => ({ stations: {} })),
     lire('etat.json').catch(() => ({})),
   ]);
-  const compte = {};
-  for (const st of Object.values(stations.stations ?? {})) if (st.b) compte[st.b] = (compte[st.b] ?? 0) + 1;
   return {
     stations: stations.stations ?? {},
     prix: actuel.stations ?? {},
@@ -31,8 +37,52 @@ export async function chargerPublic() {
     collecte: etat.derniere_collecte ?? actuel.collecte ?? null,
     generation: actuel.generation ?? null,
     etat,
-    bannieres: Object.entries(compte).sort((a, b) => b[1] - a[1]).map(([nom, n]) => ({ nom, n })),
+    bannieres: bannieres(stations.stations ?? {}),
     charge: new Date().toISOString(),
+    source: 'collecte',
+  };
+}
+
+/** Le fichier de la Régie, décompressé dans le navigateur (le serveur l'envoie tel quel, en .gz). */
+async function lireRegie() {
+  const controle = new AbortController();
+  const minuterie = setTimeout(() => controle.abort(), 20000);
+  try {
+    const rep = await fetch(SOURCE_REGIE, { cache: 'no-store', signal: controle.signal });
+    if (!rep.ok) throw new Error(`Régie : HTTP ${rep.status}`);
+    let octets = new Uint8Array(await rep.arrayBuffer());
+    if (octets[0] === 0x1f && octets[1] === 0x8b) {
+      const flux = new Blob([octets]).stream().pipeThrough(new DecompressionStream('gzip'));
+      octets = new Uint8Array(await new Response(flux).arrayBuffer());
+    }
+    return JSON.parse(new TextDecoder().decode(octets));
+  } finally {
+    clearTimeout(minuterie);
+  }
+}
+
+/**
+ * Secours : si les prix collectés ont plus de 30 minutes, lit la Régie directement et renvoie des données à jour.
+ * Renvoie null quand ce n'est pas nécessaire ou pas possible ; l'appli garde alors les données collectées.
+ */
+export async function completerAvecRegie(pub, maintenant = new Date()) {
+  const base = pub ?? { stations: {}, prix: {}, recent: {}, collecte: null, etat: {}, generation: null };
+  if (!collecteAncienne(base.collecte, maintenant)) return null;
+  if (typeof DecompressionStream === 'undefined') return null;
+  const geo = await lireRegie();
+  const r = prixDepuisRegie(geo, { avant: base.prix, registre: base.stations });
+  const stations = Object.keys(r.nouvelles).length ? { ...base.stations, ...r.nouvelles } : base.stations;
+  return {
+    ...base,
+    stations,
+    prix: r.prix,
+    recent: completerRecent(base.recent, r.prix, Math.floor(maintenant.getTime() / 6e4)),
+    collecte: maintenant.toISOString(),
+    collecte_publique: base.collecte,
+    generation: r.generation ?? base.generation,
+    bannieres: bannieres(stations),
+    charge: maintenant.toISOString(),
+    source: 'regie',
   };
 }
 

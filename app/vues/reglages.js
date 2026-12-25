@@ -206,7 +206,7 @@ export function creerVueReglages(racine) {
 
       h('h2', { class: 'section' }, 'À propos'),
       h('div', { class: 'liste' },
-        champ('Prix relevés', etat.public?.collecte ? `Dernier relevé ${F.depuis(etat.public.collecte)}.` : null, h('button', { class: 'bouton petit neutre', onclick: async () => { await rafraichir(); toast('Données actualisées.'); } }, icone('actualiser'), 'Actualiser')),
+        champ('Prix relevés', etat.public?.collecte ? `Dernier relevé ${F.depuis(etat.public.collecte)}${etat.public.source === 'regie' ? ', lu directement à la Régie' : ''}.` : null, h('button', { class: 'bouton petit neutre', onclick: async () => { await rafraichir(); toast('Données actualisées.'); } }, icone('actualiser'), 'Actualiser')),
         champ('Version', null, h('span', { class: 'discret' }, VERSION))),
       h('p', { class: 'pied' }, 'Prix : Régie de l’énergie du Québec (données publiques). Prévisions : GasWizard. Prix réaliste : CAA-Québec, pour usage personnel. Carte et recherche : © contributeurs OpenStreetMap.'));
   };

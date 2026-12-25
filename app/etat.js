@@ -1,7 +1,8 @@
 // État de l'appli : données publiques, dépôt privé, réglages (gardés sur l'appareil et synchronisés).
 import { reglagesComplets, calculerConseil } from '../moteur/conseil.mjs';
 import { local, plusJours } from '../moteur/temps.mjs';
-import { chargerPublic } from './donnees.js';
+import { chargerPublic, completerAvecRegie } from './donnees.js';
+import { collecteAncienne } from '../moteur/regie.mjs';
 import { depotPrive } from './github.js';
 import { anti_rebond, toast } from './outils.js';
 
@@ -76,14 +77,31 @@ export function renommerAppareil(nom) {
 }
 
 /* Données publiques */
+let lectureRegie = null;
 export async function chargerDonneesPubliques() {
+  let pub = null;
   try {
-    etat.public = await chargerPublic();
+    pub = await chargerPublic();
     etat.erreurPublic = null;
   } catch (e) {
     etat.erreurPublic = e.message;
   }
+  // Une lecture directe de la Régie plus récente que la collecte reste affichée.
+  const directPlusRecent = etat.public?.source === 'regie' && !(pub && Date.parse(pub.collecte) >= Date.parse(etat.public.collecte));
+  if (pub && !directPlusRecent) etat.public = pub;
   signaler('public');
+  // Secours : prix collectés vieux de plus de 30 minutes (ou introuvables) -> lecture directe, sans bloquer l'affichage.
+  if (pub && !collecteAncienne(pub.collecte)) return;
+  if (directPlusRecent && !collecteAncienne(etat.public.collecte, Date.now(), 5)) return;
+  lectureRegie ??= completerAvecRegie(pub)
+    .then((frais) => {
+      if (!frais) return;
+      etat.public = frais;
+      etat.erreurPublic = null;
+      signaler('public');
+    })
+    .catch((e) => console.warn(`Lecture directe de la Régie impossible : ${e.message}`))
+    .finally(() => { lectureRegie = null; });
 }
 
 /* Réglages */

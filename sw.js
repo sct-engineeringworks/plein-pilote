@@ -1,10 +1,10 @@
 // Service worker : appli disponible hors connexion, notifications.
-const VERSION = 'pp-1.0.2';
+const VERSION = 'pp-1.0.3';
 const COQUILLE = [
   './', 'index.html', 'manifest.webmanifest',
   'app/styles.css', 'app/main.js', 'app/config.js', 'app/outils.js', 'app/etat.js', 'app/donnees.js', 'app/github.js', 'app/notifications.js', 'app/courbe.js',
   'app/vues/conseil.js', 'app/vues/carte.js', 'app/vues/stations.js', 'app/vues/demain.js', 'app/vues/reglages.js', 'app/vues/station.js',
-  'moteur/conseil.mjs', 'moteur/secteurs.mjs', 'moteur/stations.mjs', 'moteur/temps.mjs', 'moteur/format.mjs', 'moteur/messages.mjs',
+  'moteur/conseil.mjs', 'moteur/secteurs.mjs', 'moteur/stations.mjs', 'moteur/regie.mjs', 'moteur/temps.mjs', 'moteur/format.mjs', 'moteur/messages.mjs',
   'app/vendor/leaflet/leaflet.js', 'app/vendor/leaflet/leaflet.css',
   'icones/apple-touch-icon.png', 'icones/icone-192.png', 'icones/icone-512.png', 'icones/favicon-64.png',
 ];
