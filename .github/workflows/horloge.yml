@@ -1,0 +1,67 @@
+name: Horloge
+# Déclencheur de secours, qui ne dépend pas de l'horaire de GitHub (parfois en retard ou muet pour un compte neuf).
+# Chaque passage attend 14 minutes grâce à la minuterie de l'environnement « horloge » (attente non facturée),
+# relance aussitôt l'horloge, puis lance la collecte et, de 13 h à minuit (heure de Montréal), les alertes du
+# dépôt privé, sauf si leur horaire normal vient déjà de les lancer.
+# Sans minuterie réglée sur l'environnement, l'horloge s'arrête d'elle-même après un passage.
+# Les alertes demandent le secret PP_JETON_ALERTES (jeton limité à plein-pilote-prive, permission Actions).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 */2 * * *'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/horloge.yml']
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: horloge
+  cancel-in-progress: false
+jobs:
+  tic:
+    runs-on: ubuntu-latest
+    environment: horloge
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PRIVE: sct-engineeringworks/plein-pilote-prive
+    steps:
+      - name: Relancer l'horloge
+        run: |
+          cree=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          attente=$(( ($(date +%s) - $(date -d "$cree" +%s)) / 60 ))
+          echo "Passage créé à $cree, lancé après $attente min d'attente."
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$GITHUB_TRIGGERING_ACTOR" = 'github-actions[bot]' ] && [ "$attente" -lt 10 ]; then
+            echo "::warning::Minuterie absente sur l'environnement « horloge » : l'horloge s'arrête."
+            exit 0
+          fi
+          for i in 1 2 3 4; do
+            gh workflow run horloge.yml -R "$GITHUB_REPOSITORY" --ref main && exit 0
+            sleep $((i * 10))
+          done
+          echo "::error::Impossible de relancer l'horloge."
+          exit 1
+      - name: Collecte des prix
+        if: always()
+        run: |
+          dernier=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/collecte.yml/runs?per_page=1" --jq '.workflow_runs[0].created_at // empty')
+          if [ -n "$dernier" ] && [ $(( $(date +%s) - $(date -d "$dernier" +%s) )) -lt 600 ]; then
+            echo "Collecte déjà lancée à $dernier."
+          else
+            gh workflow run collecte.yml -R "$GITHUB_REPOSITORY" --ref main && echo "Collecte lancée."
+          fi
+      - name: Alertes (de 13 h à minuit, heure de Montréal)
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.PP_JETON_ALERTES }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "Secret PP_JETON_ALERTES absent : alertes non lancées."; exit 0; fi
+          heure=$(TZ=America/Toronto date +%-H)
+          if [ "$heure" -lt 13 ]; then echo "Hors de la plage des alertes ($heure h)."; exit 0; fi
+          dernier=$(gh api "repos/$PRIVE/actions/workflows/alertes.yml/runs?per_page=10" --jq '[.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch")][0].created_at // empty')
+          if [ -n "$dernier" ] && [ $(( $(date +%s) - $(date -d "$dernier" +%s) )) -lt 600 ]; then
+            echo "Alertes déjà lancées à $dernier."
+          else
+            gh workflow run alertes.yml -R "$PRIVE" --ref main -f mode=normal && echo "Alertes lancées."
+          fi
