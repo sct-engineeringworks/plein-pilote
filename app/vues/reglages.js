@@ -40,7 +40,7 @@ function sectionDepot(rendre) {
           h('div', { class: 'detail' }, etat.synchro === 'erreur' ? 'Dernier enregistrement en échec : réglages gardés sur l’appareil.' : etat.synchro === 'en_cours' ? 'Enregistrement…' : 'Réglages et pleins synchronisés.'))),
       exp
         ? champ('Jeton valable jusqu’au', jours !== null && jours <= 7 ? `Il expire dans ${Math.max(jours, 0)} jour${jours > 1 ? 's' : ''} : crée-en un nouveau.` : null, h('span', { class: `puce ${jours !== null && jours <= 7 ? 'attention' : ''}` }, dateCourte(exp)))
-        : champ('Expiration du jeton', 'Indique-la pour être prévenu 7 jours avant.', entreeDate),
+        : champ('Expiration du jeton', 'Indique-la : l’appli et les notifications te rappelleront de le renouveler.', entreeDate),
       h('div', { class: 'champ' },
         h('button', { class: 'lien', onclick: () => { deconnecter(); toast('Appareil délié du dépôt privé.'); } }, 'Délier cet appareil'),
         h('button', { class: 'lien', onclick: () => { deconnecter(); rendre(); setTimeout(() => document.querySelector('#jeton')?.focus(), 50); } }, 'Changer de jeton')));
