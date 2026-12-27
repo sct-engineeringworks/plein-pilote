@@ -1,12 +1,12 @@
 {
- "derniere_collecte": "2026-12-27T17:49:25.655Z",
+ "derniere_collecte": "2026-12-27T18:03:36.277Z",
  "dernier_resultat": "ok",
- "generation": "2026-12-27T17:45:00.2147929Z",
- "etag": "\"0x8DF64412207A714\"",
+ "generation": "2026-12-27T18:00:00.3182046Z",
+ "etag": "\"0x8DF64433A40008A\"",
  "stations_quebec": 2501,
  "stations_zone": 1021,
- "variations": 46,
- "duree_ms": 161,
+ "variations": 31,
+ "duree_ms": 202,
  "premiere_collecte": "2026-12-25T05:10:58.512Z",
  "metadonnees_vues": true
 }
