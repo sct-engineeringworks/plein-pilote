@@ -25,6 +25,23 @@ function dateCourte(iso) {
   return iso ? F.date(String(iso).slice(0, 10), { jour: false, annee: true }) : '—';
 }
 
+const CHOIX_ACCUEIL = [
+  ['verte', 'Carte verte', 'Le conseil et ton gain net d’abord.'],
+  ['route', 'Carte routière', 'Les stations autour de toi, avec leur gain net.'],
+  ['courbe', 'Courbe des prix', 'Le bon moment d’abord, avec la journée en courbe.'],
+];
+function sectionAccueil() {
+  return h('fieldset', { class: 'liste choix-accueil' }, h('legend', { class: 'sr' }, 'Écran d’accueil'),
+    ...CHOIX_ACCUEIL.map(([id, nom, aide]) => h('label', { class: 'champ' },
+      h('span', { class: `apercu apercu-${id}`, 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
+      h('span', { class: 'etiquette' }, nom, h('span', { class: 'aide' }, aide)),
+      h('input', { type: 'radio', name: 'accueil', value: id, checked: etat.reglages.accueil === id, onchange: () => {
+        modifierReglages((r) => { r.accueil = id; });
+        document.querySelector(`input[name="accueil"][value="${id}"]`)?.focus();
+        toast(`Accueil « ${nom} » choisi.`);
+      } }))));
+}
+
 function sectionDepot(rendre) {
   if (etat.prive.connecte) {
     const jours = joursAvantExpiration();
@@ -162,6 +179,7 @@ export function creerVueReglages(racine) {
     remplacer(contenu,
       h('header', { class: 'entete' }, h('div', {}, h('h1', {}, 'Réglages'))),
 
+      h('h2', { class: 'section' }, 'Écran d’accueil'), sectionAccueil(),
       h('h2', { class: 'section' }, 'Dépôt privé'), sectionDepot(rendre),
       h('h2', { class: 'section' }, 'Notifications'), sectionNotifications(rendre),
 
@@ -183,8 +201,8 @@ export function creerVueReglages(racine) {
       h('h2', { class: 'section' }, 'Carburant et véhicule'),
       h('div', { class: 'liste' },
         h('div', { class: 'champ' }, h('div', { class: 'etiquette' }, 'Carburant'), segments([['regulier', 'Régulier'], ['super', 'Super'], ['diesel', 'Diesel']], r.carburant, (v) => maj((x) => { x.carburant = v; }), 'Carburant')),
-        champ('Taille du réservoir', 'Pour savoir si un détour vaut la peine.', h('span', {}, h('input', { type: 'number', inputmode: 'numeric', min: 20, max: 150, value: r.reservoir_litres, 'aria-label': 'Litres', onchange: (e) => maj((x) => { x.reservoir_litres = Math.min(150, Math.max(20, Number(e.target.value) || 50)); }) }), ' L')),
-        champ('Consommation', 'Pour l’essence brûlée pendant le détour.', h('span', {}, h('input', { type: 'number', inputmode: 'decimal', step: 0.5, min: 3, max: 25, value: r.consommation, 'aria-label': 'Litres aux 100 km', onchange: (e) => maj((x) => { x.consommation = Math.min(25, Math.max(3, Number(e.target.value) || 9)); }) }), ' L/100 km')),
+        champ('Taille du réservoir', 'Les litres d’un plein, pour calculer ton gain net.', h('span', {}, h('input', { type: 'number', inputmode: 'numeric', min: 20, max: 150, value: r.reservoir_litres, 'aria-label': 'Litres', onchange: (e) => maj((x) => { x.reservoir_litres = Math.min(150, Math.max(20, Number(e.target.value) || 50)); }) }), ' L')),
+        champ('Consommation', 'Pour déduire l’essence du trajet en plus.', h('span', {}, h('input', { type: 'number', inputmode: 'decimal', step: 0.5, min: 3, max: 25, value: r.consommation, 'aria-label': 'Litres aux 100 km', onchange: (e) => maj((x) => { x.consommation = Math.min(25, Math.max(3, Number(e.target.value) || 9)); }) }), ' L/100 km')),
         champ('Pause après un plein', 'Les mesures exceptionnelles passent quand même.', select([0, 1, 2, 3, 4, 5, 7].map((n) => [n, n === 0 ? 'Aucune' : `${n} jour${n > 1 ? 's' : ''}`]), r.pause_jours, (v) => maj((x) => { x.pause_jours = Number(v); }), 'Pause après un plein'))),
 
       h('h2', { class: 'section' }, 'Bannières à exclure'),

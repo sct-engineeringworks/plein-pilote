@@ -69,7 +69,8 @@ test('station : un détour ne vaut que s’il rapporte plus de 1 $ net', () => {
   const { station: s2 } = choisirStation(liste2, { reglages: { ...reglages, reservoir_litres: 60 }, position: pres });
   // 13 ¢ × 60 L = 7,80 $ moins ≈ 5 $ de détour -> oui.
   assert.equal(s2.cle, 'b');
-  assert.ok(s2.detour.gain_net > 1);
+  assert.ok(s2.gain.net > 1);
+  assert.equal(s2.gain.reference.cle, 'd');
 });
 
 test('mesure : effet à la pompe avec TPS et TVQ', () => {
@@ -126,7 +127,7 @@ test('règle 4 : jeudi soir sans prévision nette -> plein ce soir', () => {
   const c = calculerConseil({ maintenant: jeudi1630, reglages, stations, prix, gaswizard: gw('2027-01-29', 0.5) });
   assert.equal(c.verdict, 'plein');
   assert.equal(c.regle, 'jour');
-  assert.equal(c.heure_plein.texte, 'Le soir, entre 21 h et minuit');
+  assert.equal(c.heure_plein.texte, 'Le soir, entre 18 h et 22 h 30');
   const off = calculerConseil({ maintenant: jeudi1630, reglages, stations, prix, gaswizard: gw('2027-01-29', 0.5), calibrage: { regles: { jour: 'desactivee' } } });
   assert.equal(off.verdict, 'rien');
 });

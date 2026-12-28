@@ -92,7 +92,7 @@ export function ouvrirPlein(cleDefaut = null) {
   ajouter(conseil?.station?.cle, 'Conseillée');
   for (const c of etat.reglages.favorites) ajouter(c, 'Favorites');
   for (const s of conseil?.par_secteur ?? []) ajouter(s.station?.cle, 'Moins chères de tes secteurs');
-  for (const s of conseil?.autres ?? []) ajouter(s.cle, 'Moins chères de tes secteurs');
+  for (const s of conseil?.autres ?? []) ajouter(s.cle, conseil.depart ? 'Meilleurs gains nets' : 'Moins chères de tes secteurs');
   if (etat.position) {
     Object.entries(stations)
       .map(([cle, st]) => [cle, distanceKm(etat.position, { lat: st.la, lon: st.lo })])

@@ -1,5 +1,6 @@
 // Courbe des prix sur 7 jours (fonction en escalier), en SVG.
-import { local } from '../moteur/temps.mjs';
+import { CRENEAU_SOIR } from '../moteur/conseil.mjs';
+import { local, enMinutes } from '../moteur/temps.mjs';
 import { prixA } from './donnees.js';
 import * as F from '../moteur/format.mjs';
 
@@ -50,5 +51,30 @@ export function courbe(serie, indice, maintenant = Date.now()) {
   svg.append(el('path', { d: trace, class: 'trace' }));
   const dernier = etapes.at(-1);
   svg.append(el('circle', { cx: x(dernier[0]), cy: y(dernier[1]), r: 3.5, fill: 'var(--primaire)' }));
+  return svg;
+}
+
+/** Courbe de la journée : prix moyen autour du départ, creux habituel du soir et suite probable en pointillé. */
+export function courbeDuJour(t, { largeur = 350, hauteur = 190 } = {}) {
+  const L = largeur; const H = hauteur;
+  const valeurs = [...t.points, ...t.suite].map((p) => p[1]);
+  let min = Math.min(...valeurs);
+  let max = Math.max(...valeurs);
+  if (max - min < 4) { const m = (max + min) / 2; min = m - 2; max = m + 2; }
+  const x = (m) => 8 + ((m - t.debut) / (1440 - t.debut)) * (L - 16);
+  const y = (v) => 14 + ((max - v) / (max - min)) * (H - 52);
+  const trace = (pts) => `M${pts.map((p) => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' L')}`;
+  const svg = el('svg', { viewBox: `0 0 ${L} ${H}`, class: 'courbe-jour', role: 'img', 'aria-label': `Prix moyen aujourd’hui : ${F.prix(t.points[0][1])} à ${F.heure(`${t.debut / 60}:00`)}, ${F.prix(t.maintenant)} maintenant` });
+  const d = enMinutes(CRENEAU_SOIR.debut);
+  const f = enMinutes(CRENEAU_SOIR.fin);
+  svg.append(el('rect', { x: x(d), y: 0, width: x(f) - x(d), height: H - 26, rx: 8, class: 'creneau' }));
+  svg.append(el('path', { d: trace(t.points), class: 'trace' }));
+  if (t.suite.length) svg.append(el('path', { d: trace(t.suite), class: 'suite' }));
+  svg.append(el('circle', { cx: x(t.minutes), cy: y(t.maintenant), r: 6, class: 'maintenant' }));
+  for (const heure of t.debut ? [8, 12, 16, 20] : [4, 8, 12, 16, 20]) {
+    const txt = el('text', { x: x(heure * 60), y: H - 6, 'text-anchor': 'middle' });
+    txt.textContent = `${heure}\u00a0h`;
+    svg.append(txt);
+  }
   return svg;
 }

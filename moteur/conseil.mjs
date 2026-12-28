@@ -3,6 +3,7 @@
 import { local, plusJours, ecartJours, enMinutes } from './temps.mjs';
 import { distanceKm, normaliser } from './stations.mjs';
 import { secteursChoisis, dansSecteur } from './secteurs.mjs';
+import { pointDepart, autourDuDepart, classerParGain } from './gain.mjs';
 import * as F from './format.mjs';
 
 export const TAXES_VENTE = 1.14975; // TPS 5 % + TVQ 9,975 %, appliquées par-dessus les taxes sur l'essence
@@ -24,6 +25,8 @@ export const REGLAGES_DEFAUT = Object.freeze({
   consommation: 9,
   pause_jours: 3,
   pause_levee: null,
+  accueil: 'verte',
+  depart: null,
   secteurs: { predefinis: [], cercles: [] },
   favorites: [],
   appareils: {},
@@ -31,8 +34,13 @@ export const REGLAGES_DEFAUT = Object.freeze({
 });
 
 export const SEUILS_DEFAUT = Object.freeze({
-  mesure: 3, gaswizard: 2, caa: 5, detour_dollars: 1, proximite_km: 2, facteur_route: 1.3, baisse_soir: 2,
+  mesure: 3, gaswizard: 2, caa: 5, detour_dollars: 1, rayon_recherche_km: 12, facteur_route: 1.3, baisse_soir: 2,
 });
+
+export const ACCUEILS = Object.freeze(['verte', 'route', 'courbe']);
+
+// Creux habituel de la soirée, d'après les premiers relevés (25 au 27 décembre 2026) : à confirmer au calibrage.
+export const CRENEAU_SOIR = Object.freeze({ debut: '18:00', fin: '22:30' });
 
 export const VERDICTS = Object.freeze({
   plein: 'Fais le plein ce soir',
@@ -68,6 +76,7 @@ export function reglagesComplets(r) {
   out.jours_actifs = Array.isArray(src.jours_actifs) ? [...src.jours_actifs] : [...d.jours_actifs];
   out.appareils = { ...(src.appareils ?? {}) };
   if (!(out.carburant in INDICE)) out.carburant = 'regulier';
+  if (!ACCUEILS.includes(out.accueil)) out.accueil = d.accueil;
   for (const k of ['reservoir_litres', 'consommation', 'pause_jours', 'seuil_baisse']) {
     if (!Number.isFinite(Number(out[k]))) out[k] = d[k];
     out[k] = Number(out[k]);
@@ -95,12 +104,16 @@ export function prixStation(prix, cle, carburant = 'regulier') {
   return Number.isFinite(v) ? v : null;
 }
 
-/** Stations à considérer : favorites et stations des secteurs, hors bannières exclues. */
-export function candidats({ reglages, stations, prix }) {
+/**
+ * Stations à considérer : favorites et stations des secteurs, hors bannières exclues.
+ * Avec un point de départ, s'ajoutent celles qui l'entourent (même rive) : un secteur n'est pas une frontière.
+ */
+export function candidats({ reglages, stations, prix, depart = null, rayon = SEUILS_DEFAUT.rayon_recherche_km }) {
   const r = reglagesComplets(reglages);
   const exclues = new Set(r.bannieres_exclues.map(normaliser));
   const secteurs = secteursChoisis(r);
   const favorites = new Set(r.favorites);
+  const autour = new Set(depart ? autourDuDepart(depart, stations, rayon) : []);
   const liste = [];
   for (const [cle, st] of Object.entries(stations ?? {})) {
     const p = prixStation(prix, cle, r.carburant);
@@ -108,7 +121,7 @@ export function candidats({ reglages, stations, prix }) {
     if (st.b && exclues.has(normaliser(st.b))) continue;
     const dans = secteurs.filter((s) => dansSecteur(s, st));
     const favorite = favorites.has(cle);
-    if (!dans.length && !favorite) continue;
+    if (!dans.length && !favorite && !autour.has(cle)) continue;
     liste.push({ cle, st, prix: p, depuis: prix[cle][3] ?? null, favorite, secteurs: dans });
   }
   return liste;
@@ -135,42 +148,25 @@ function versStation(c, extra = {}) {
 }
 
 /**
- * Choix de la station : la moins chère ; avec une position, un détour n'est proposé
- * que s'il fait gagner plus de 1 $ sur le plein, essence du détour déduite.
+ * Choix de la station. Avec un point de départ (position ou secteur tracé), la meilleure est celle
+ * au plus grand gain net ; la plus proche reste conseillée si s'éloigner rapporte 1 $ ou moins.
+ * Sans point de départ, la moins chère.
  */
 export function choisirStation(liste, { position = null, reglages, seuils = SEUILS_DEFAUT } = {}) {
   if (!liste?.length) return { station: null, autres: [] };
   const r = reglagesComplets(reglages);
-  for (const c of liste) {
-    const cercle = c.secteurs.find((s) => Number.isFinite(s.rayon_km));
-    const origine = position ?? cercle ?? null;
-    c.distance_km = origine ? distanceKm(origine, { lat: c.st.la, lon: c.st.lo }) : null;
-    c.origine = position ? 'position' : cercle ? cercle.nom : null;
-  }
-  // Sans position, une station hors ARTM ne vient que d'un secteur choisi : c'est déjà le cas ici.
-  if (!position) {
+  const depart = pointDepart(r, position);
+  if (!depart) {
     const tri = [...liste].sort(parPrix);
     return { station: versStation(tri[0]), autres: tri.slice(1, 4).map((c) => versStation(c)) };
   }
-  const proches = liste.filter((c) => c.distance_km <= seuils.proximite_km).sort(parPrix);
-  const reference = proches[0] ?? [...liste].sort((a, b) => a.distance_km - b.distance_km)[0];
-  let meilleur = reference;
-  let gainMax = 0;
-  for (const c of liste) {
-    if (c === reference) continue;
-    const detourKm = Math.max(0, 2 * (c.distance_km - reference.distance_km) * seuils.facteur_route);
-    const coutDetour = ((detourKm * r.consommation) / 100) * (c.prix / 100);
-    const gain = ((reference.prix - c.prix) / 100) * r.reservoir_litres - coutDetour;
-    if (gain > seuils.detour_dollars && gain > gainMax) {
-      meilleur = c;
-      gainMax = gain;
-    }
-  }
-  const extra = meilleur === reference ? {} : {
-    detour: { gain_net: Math.round(gainMax * 100) / 100, litres: r.reservoir_litres, reference: versStation(reference) },
-  };
-  const autres = [...liste].filter((c) => c !== meilleur).sort(parPrix).slice(0, 3).map((c) => versStation(c));
-  return { station: versStation(meilleur, extra), autres };
+  const { reference, liste: tri } = classerParGain(liste, depart, { litres: r.reservoir_litres, consommation: r.consommation, facteurRoute: seuils.facteur_route });
+  const origine = depart.type === 'position' ? 'position' : depart.nom;
+  const rendre = (c) => versStation({ ...c, origine }, {
+    gain: { ...c.gain, reference: { cle: reference.cle, nom: reference.st.b || reference.st.n, prix: reference.prix, distance_km: reference.distance_km } },
+  });
+  const meilleur = tri[0].gain.net > seuils.detour_dollars ? tri[0] : reference;
+  return { station: rendre(meilleur), autres: tri.filter((c) => c !== meilleur).slice(0, 3).map(rendre) };
 }
 
 /** Station la moins chère de chaque secteur choisi. */
@@ -256,6 +252,10 @@ export function etatRegie(collecte, maintenant) {
 /** Phrase sur la station conseillée, comme dans la notification. */
 export function phraseStation(station, carburant = 'regulier') {
   if (!station) return '';
+  if (station.gain) {
+    const net = station.gain.net > 0 ? `, environ ${F.dollars(station.gain.net)} de gain net sur ${F.nombre(station.gain.litres, 0)} L` : '';
+    return `Meilleur choix : ${station.banniere || station.nom}${station.ville ? ` à ${station.ville}` : ''}, ${F.prix(station.prix)}${carburant === 'regulier' ? '' : ` (${NOM_CARBURANT[carburant]})`}, à ${F.km(station.distance_km)}${net}.`;
+  }
   const lieu = station.lieu?.type === 'secteur' ? `dans ${station.lieu.nom}` : station.ville ? `à ${station.ville}` : '';
   const dist = Number.isFinite(station.distance_km) ? `, à ${F.km(station.distance_km)}` : '';
   const carb = carburant === 'regulier' ? '' : ` (${NOM_CARBURANT[carburant]})`;
@@ -274,7 +274,8 @@ export function calculerConseil(entree) {
   const regles = entree.calibrage?.regles ?? {};
   const active = (id) => regles[id] !== 'desactivee';
 
-  const liste = candidats({ reglages: r, stations: entree.stations, prix: entree.prix });
+  const depart = pointDepart(r, entree.position ?? null);
+  const liste = candidats({ reglages: r, stations: entree.stations, prix: entree.prix, depart, rayon: seuils.rayon_recherche_km });
   const { station, autres } = choisirStation(liste, { position: entree.position ?? null, reglages: r, seuils });
   const parSecteur = meilleuresParSecteur(liste, r);
   const regie = etatRegie(entree.collecte, maintenant);
@@ -339,7 +340,7 @@ export function calculerConseil(entree) {
 
   const statutHeure = regles.heure_soir === 'confirmee' ? 'mesurée' : regles.heure_soir === 'desactivee' ? null : 'à vérifier';
   const heurePlein = verdict === 'plein'
-    ? (statutHeure ? { texte: 'Le soir, entre 21 h et minuit', statut: statutHeure } : { texte: 'Ce soir, avant minuit', statut: 'établie' })
+    ? (statutHeure ? { texte: `Le soir, entre ${F.heure(CRENEAU_SOIR.debut)} et ${F.heure(CRENEAU_SOIR.fin)}`, statut: statutHeure } : { texte: 'Ce soir, avant minuit', statut: 'établie' })
     : null;
 
   const alertes = [];
@@ -361,6 +362,7 @@ export function calculerConseil(entree) {
     regle_statut: REGLES[regle].statut,
     annonce,
     heure_plein: heurePlein,
+    depart,
     station,
     phrase_station: phraseStation(station, r.carburant),
     autres,

@@ -14,7 +14,7 @@ export function notifMiseAJour(c, avant) {
   const v = c.signaux?.gaswizard?.variation;
   let corps;
   if (memeVerdict && Number.isFinite(v) && c.regle === 'gaswizard') {
-    corps = `La ${v > 0 ? 'hausse' : 'baisse'} prévue passe à ${F.cents(v)}. ${c.verdict === 'plein' ? 'Fais le plein avant minuit.' : 'Attends demain.'}`;
+    corps = `La ${v > 0 ? 'hausse' : 'baisse'} prévue passe à ${F.cents(v)}. ${c.verdict === 'plein' ? 'Fais le plein ce soir.' : 'Attends demain.'}`;
   } else {
     corps = `${c.titre}. ${c.raison}`;
   }
@@ -24,7 +24,7 @@ export function notifMiseAJour(c, avant) {
 export function notifRappelSoir(c) {
   const s = c.station;
   const lieu = s?.lieu?.type === 'secteur' ? `dans ${s.lieu.nom}` : s?.ville ? `à ${s.ville}` : '';
-  const corps = s
+  const corps = s?.gain ? c.phrase_station : s
     ? `La moins chère de tes secteurs est maintenant à ${F.prix(s.prix)}, ${lieu}${Number.isFinite(s.distance_km) ? ` (${F.km(s.distance_km)})` : ''}.`
     : 'Fais le plein avant minuit.';
   return { type: 'rappel_soir', titre: 'C’est le moment', corps, tag: `rappel-${c.date}` };
