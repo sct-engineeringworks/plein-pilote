@@ -4,6 +4,7 @@ import { local, plusJours, ecartJours, enMinutes } from './temps.mjs';
 import { distanceKm, normaliser } from './stations.mjs';
 import { secteursChoisis, dansSecteur } from './secteurs.mjs';
 import { pointDepart, autourDuDepart, classerParGain } from './gain.mjs';
+import { trajets, autourParRoute } from './routes.mjs';
 import * as F from './format.mjs';
 
 export const TAXES_VENTE = 1.14975; // TPS 5 % + TVQ 9,975 %, appliquées par-dessus les taxes sur l'essence
@@ -106,14 +107,16 @@ export function prixStation(prix, cle, carburant = 'regulier') {
 
 /**
  * Stations à considérer : favorites et stations des secteurs, hors bannières exclues.
- * Avec un point de départ, s'ajoutent celles qui l'entourent (même rive) : un secteur n'est pas une frontière.
+ * Avec un point de départ, s'ajoutent celles qui l'entourent : un secteur n'est pas une frontière.
+ * Avec le réseau routier, la portée se mesure par la route, ponts compris ; sinon, même rive seulement.
  */
-export function candidats({ reglages, stations, prix, depart = null, rayon = SEUILS_DEFAUT.rayon_recherche_km }) {
+export function candidats({ reglages, stations, prix, depart = null, rayon = SEUILS_DEFAUT.rayon_recherche_km, facteurRoute = SEUILS_DEFAUT.facteur_route, reseau = null }) {
   const r = reglagesComplets(reglages);
   const exclues = new Set(r.bannieres_exclues.map(normaliser));
   const secteurs = secteursChoisis(r);
   const favorites = new Set(r.favorites);
-  const autour = new Set(depart ? autourDuDepart(depart, stations, rayon) : []);
+  const autour = (depart && reseau && autourParRoute(reseau, depart, stations, rayon * facteurRoute))
+    || new Set(depart ? autourDuDepart(depart, stations, rayon) : []);
   const liste = [];
   for (const [cle, st] of Object.entries(stations ?? {})) {
     const p = prixStation(prix, cle, r.carburant);
@@ -125,6 +128,12 @@ export function candidats({ reglages, stations, prix, depart = null, rayon = SEU
     liste.push({ cle, st, prix: p, depuis: prix[cle][3] ?? null, favorite, secteurs: dans });
   }
   return liste;
+}
+
+/** Trajets par la route vers les stations d'une liste de candidats ; null sans réseau ou hors de sa zone. */
+export function routesVers(liste, depart, reseau) {
+  if (!depart || !reseau) return null;
+  return trajets(reseau, depart, Object.fromEntries(liste.map((c) => [c.cle, c.st])), liste.map((c) => c.cle));
 }
 
 const parPrix = (a, b) => a.prix - b.prix || Number(b.favorite) - Number(a.favorite) || (a.distance_km ?? 1e9) - (b.distance_km ?? 1e9) || a.cle.localeCompare(b.cle);
@@ -152,7 +161,7 @@ function versStation(c, extra = {}) {
  * au plus grand gain net ; la plus proche reste conseillée si s'éloigner rapporte 1 $ ou moins.
  * Sans point de départ, la moins chère.
  */
-export function choisirStation(liste, { position = null, reglages, seuils = SEUILS_DEFAUT } = {}) {
+export function choisirStation(liste, { position = null, reglages, seuils = SEUILS_DEFAUT, reseau = null } = {}) {
   if (!liste?.length) return { station: null, autres: [] };
   const r = reglagesComplets(reglages);
   const depart = pointDepart(r, position);
@@ -160,7 +169,7 @@ export function choisirStation(liste, { position = null, reglages, seuils = SEUI
     const tri = [...liste].sort(parPrix);
     return { station: versStation(tri[0]), autres: tri.slice(1, 4).map((c) => versStation(c)) };
   }
-  const { reference, liste: tri } = classerParGain(liste, depart, { litres: r.reservoir_litres, consommation: r.consommation, facteurRoute: seuils.facteur_route });
+  const { reference, liste: tri } = classerParGain(liste, depart, { litres: r.reservoir_litres, consommation: r.consommation, facteurRoute: seuils.facteur_route, routes: routesVers(liste, depart, reseau) });
   const origine = depart.type === 'position' ? 'position' : depart.nom;
   const rendre = (c) => versStation({ ...c, origine }, {
     gain: { ...c.gain, reference: { cle: reference.cle, nom: reference.st.b || reference.st.n, prix: reference.prix, distance_km: reference.distance_km } },
@@ -264,7 +273,8 @@ export function phraseStation(station, carburant = 'regulier') {
 
 /**
  * Conseil du jour.
- * entree : { maintenant, reglages, stations, prix, collecte, gaswizard, caa, mesures, pleins, calibrage, position }
+ * entree : { maintenant, reglages, stations, prix, collecte, gaswizard, caa, mesures, pleins, calibrage, position, reseau }
+ * reseau : réseau routier lu par routes.mjs ; sans lui, les trajets sont estimés à vol d'oiseau.
  */
 export function calculerConseil(entree) {
   const maintenant = entree.maintenant ? new Date(entree.maintenant) : new Date();
@@ -275,8 +285,8 @@ export function calculerConseil(entree) {
   const active = (id) => regles[id] !== 'desactivee';
 
   const depart = pointDepart(r, entree.position ?? null);
-  const liste = candidats({ reglages: r, stations: entree.stations, prix: entree.prix, depart, rayon: seuils.rayon_recherche_km });
-  const { station, autres } = choisirStation(liste, { position: entree.position ?? null, reglages: r, seuils });
+  const liste = candidats({ reglages: r, stations: entree.stations, prix: entree.prix, depart, rayon: seuils.rayon_recherche_km, facteurRoute: seuils.facteur_route, reseau: entree.reseau ?? null });
+  const { station, autres } = choisirStation(liste, { position: entree.position ?? null, reglages: r, seuils, reseau: entree.reseau ?? null });
   const parSecteur = meilleuresParSecteur(liste, r);
   const regie = etatRegie(entree.collecte, maintenant);
 
