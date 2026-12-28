@@ -39,16 +39,24 @@ const sou = (x) => Math.round(x * 100) / 100;
 /**
  * Ajoute à chaque station sa distance et son gain net, puis trie du plus grand gain au plus petit.
  * liste : [{ cle, st, prix, … }] ; rend { reference, liste }.
+ * routes : Map clé -> { aller, retour } en km (voir routes.mjs). Sans elle, ou pour une station absente,
+ * le trajet est estimé : ligne droite × facteurRoute.
  */
-export function classerParGain(liste, depart, { litres, consommation, facteurRoute = 1.3 }) {
-  const avec = liste.map((c) => ({ ...c, distance_km: distanceKm(depart, { lat: c.st.la, lon: c.st.lo }) }));
+export function classerParGain(liste, depart, { litres, consommation, facteurRoute = 1.3, routes = null }) {
+  const avec = liste.map((c) => {
+    const vol = distanceKm(depart, { lat: c.st.la, lon: c.st.lo });
+    const t = routes?.get(c.cle);
+    if (t) return { ...c, distance_km: t.aller, boucle_km: t.aller + t.retour, par_route: true };
+    // Avec des routes pour les autres, la distance estimée doit rester comparable.
+    return { ...c, distance_km: routes ? vol * facteurRoute : vol, boucle_km: 2 * vol * facteurRoute, par_route: false };
+  });
   if (!avec.length) return { reference: null, liste: [] };
-  const reference = avec.reduce((a, b) => (b.distance_km < a.distance_km || (b.distance_km === a.distance_km && b.prix < a.prix) ? b : a));
+  const reference = avec.reduce((a, b) => (b.boucle_km < a.boucle_km || (b.boucle_km === a.boucle_km && b.prix < a.prix) ? b : a));
   for (const c of avec) {
-    const km = 2 * (c.distance_km - reference.distance_km) * facteurRoute;
+    const km = c.boucle_km - reference.boucle_km;
     const trajet = ((km * consommation) / 100) * (c.prix / 100);
     const brut = ((reference.prix - c.prix) / 100) * litres;
-    c.gain = { net: sou(brut - trajet), brut: sou(brut), trajet: sou(trajet), litres };
+    c.gain = { net: sou(brut - trajet), brut: sou(brut), trajet: sou(trajet), km: Math.round(km * 10) / 10, par_route: c.par_route && reference.par_route, litres };
   }
   avec.sort((a, b) => b.gain.net - a.gain.net || a.distance_km - b.distance_km || a.cle.localeCompare(b.cle));
   return { reference, liste: avec };

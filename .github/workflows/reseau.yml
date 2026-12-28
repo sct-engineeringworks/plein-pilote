@@ -1,0 +1,43 @@
+name: Réseau routier
+# Reconstruit le réseau routier compact (OpenStreetMap) qui sert à calculer les trajets sur l'appareil.
+# Aucun point de départ n'intervient ici : seulement les rues du Grand Montréal et les stations publiques.
+on:
+  push:
+    paths: ['outils/reseau.mjs', 'outils/verifier-reseau.mjs', '.github/workflows/reseau.yml']
+  schedule:
+    - cron: '23 8 5 1,4,7,10 *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: reseau-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Télécharger et découper OpenStreetMap
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq osmium-tool
+          cd "$RUNNER_TEMP"
+          curl -sSfL --retry 3 -o quebec.osm.pbf https://download.geofabrik.de/north-america/canada/quebec-latest.osm.pbf
+          osmium extract -b -74.60,44.95,-72.50,46.25 quebec.osm.pbf -o zone.osm.pbf
+          osmium tags-filter zone.osm.pbf w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential,living_street -o routes.osm.pbf
+          osmium cat routes.osm.pbf -o routes.opl
+      - run: node outils/reseau.mjs "$RUNNER_TEMP/routes.opl" routes
+      - run: node outils/verifier-reseau.mjs
+      - name: Enregistrer
+        run: |
+          git add routes
+          if git diff --cached --quiet -- routes/reseau.bin.gz; then echo "Réseau inchangé."; exit 0; fi
+          git -c user.name="Plein Pilote" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Réseau routier mis à jour (OpenStreetMap)"
+          for i in 1 2 3; do
+            git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
