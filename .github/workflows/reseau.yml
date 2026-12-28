@@ -3,6 +3,7 @@ name: Réseau routier
 # Aucun point de départ n'intervient ici : seulement les rues du Grand Montréal et les stations publiques.
 on:
   push:
+    branches-ignore: [main]
     paths: ['outils/reseau.mjs', 'outils/verifier-reseau.mjs', '.github/workflows/reseau.yml']
   schedule:
     - cron: '23 8 5 1,4,7,10 *'

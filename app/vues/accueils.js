@@ -128,7 +128,7 @@ function ouvrirComparer() {
     return [
       h('div', { class: 'etiquette-litres' }, 'Combien de litres dois-tu mettre ?'),
       h('div', { class: 'choix-litres' }, ...choix.map((l) => h('button', { type: 'button', 'aria-pressed': String(l === litres), onclick: () => { litres = l; f.maj(contenu()); } }, `${F.nombre(l, 0)} L`))),
-      h('p', { class: 'petit discret' }, `Gain net par rapport à la station la plus proche (${nomStation(reference.st)}, ${F.prix(reference.prix)}, à ${F.km(reference.distance_km)}). ${reference.par_route ? 'Le trajet suit les vraies rues, aller-retour, sans les ponts à péage ni la circulation du moment.' : 'Le trajet est estimé à partir de la distance à vol d’oiseau.'}`),
+      h('p', { class: 'petit discret' }, `Gain net par rapport à la station la plus proche (${nomStation(reference.st)}, ${F.prix(reference.prix)}, à ${F.km(reference.distance_km)}). ${reference.par_route ? 'Le trajet suit les vraies rues par le chemin le plus rapide, aller-retour, sans les ponts à péage ni la circulation du moment.' : 'Le trajet est estimé à partir de la distance à vol d’oiseau.'}`),
       ...liste.slice(0, 8).map((s) => h('button', { class: 'comparee', onclick: () => ouvrirStation(s.cle) },
         h('span', { class: 'rang' }, h('b', {}, nomStation(s.st)), h('b', { class: 'nombre' }, F.dollars(s.gain.net))),
         h('span', { class: 'barre' }, h('span', { style: { width: `${Math.max(2, Math.round((s.gain.net / max) * 100))}%` } })),
