@@ -3,6 +3,7 @@ import { reglagesComplets, calculerConseil } from '../moteur/conseil.mjs';
 import { local, plusJours } from '../moteur/temps.mjs';
 import { chargerPublic, completerAvecRegie } from './donnees.js';
 import { collecteAncienne } from '../moteur/regie.mjs';
+import { chargerReseau } from './reseau.js';
 import { depotPrive } from './github.js';
 import { anti_rebond, toast } from './outils.js';
 
@@ -24,6 +25,7 @@ export const etat = {
   },
   synchro: 'locale',
   position: null,
+  reseau: null, // réseau routier ; sans lui, les trajets sont estimés à vol d'oiseau
   conseil: null,
 };
 
@@ -47,6 +49,7 @@ export function recalculer() {
     pleins: etat.prive.pleins,
     calibrage: etat.prive.calibrage,
     position: etat.position,
+    reseau: etat.reseau,
   });
   return etat.conseil;
 }
@@ -290,6 +293,9 @@ export async function demarrer() {
     etat.prive.connecte = true;
   }
   await rafraichir();
+  chargerReseau()
+    .then((r) => { if (r) { etat.reseau = r; signaler('reseau'); } })
+    .catch((e) => console.warn(`Réseau routier indisponible, trajets estimés : ${e.message}`));
   setInterval(() => { if (document.visibilityState === 'visible') rafraichir(); }, 5 * 60 * 1000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && Date.now() - dernierRafraichissement > 2 * 60 * 1000) rafraichir();

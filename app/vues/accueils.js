@@ -2,7 +2,7 @@
 import { h, remplacer, icone, toast, feuille } from '../outils.js';
 import { etat, reprendreConseils, modifierReglages, definirPosition } from '../etat.js';
 import { TUILES } from '../config.js';
-import { candidats, reglagesComplets, CRENEAU_SOIR, NOM_CARBURANT, SEUILS_DEFAUT } from '../../moteur/conseil.mjs';
+import { candidats, routesVers, reglagesComplets, CRENEAU_SOIR, NOM_CARBURANT, SEUILS_DEFAUT } from '../../moteur/conseil.mjs';
 import { pointDepart, classerParGain } from '../../moteur/gain.mjs';
 import { local, enMinutes } from '../../moteur/temps.mjs';
 import * as F from '../../moteur/format.mjs';
@@ -75,7 +75,7 @@ function explicationGain(s) {
   const g = s.gain;
   if (!g) return 'Trace un secteur ou choisis ta position pour voir ton gain net.';
   if (s.cle === g.reference.cle) return 'C’est la station la plus proche : aller plus loin ne rapporterait pas plus de 1 $.';
-  return `${F.dollars(g.brut)} à la pompe, moins ${F.dollars(g.trajet)} de trajet en plus, par rapport à la station la plus proche (${g.reference.nom}, ${F.prix(g.reference.prix)}).`;
+  return `${F.dollars(g.brut)} à la pompe, moins ${F.dollars(g.trajet)} de trajet en plus (${F.km(g.km)} aller-retour${g.par_route ? '' : ', estimés'}), par rapport à la station la plus proche (${g.reference.nom}, ${F.prix(g.reference.prix)}).`;
 }
 
 function boutons(s) {
@@ -113,8 +113,8 @@ function classement(litres) {
   const seuils = { ...SEUILS_DEFAUT, ...(etat.prive.calibrage?.seuils ?? {}) };
   const depart = pointDepart(r, etat.position);
   if (!depart) return null;
-  const liste = candidats({ reglages: r, stations: etat.public.stations, prix: etat.public.prix, depart, rayon: seuils.rayon_recherche_km });
-  return { depart, ...classerParGain(liste, depart, { litres, consommation: r.consommation, facteurRoute: seuils.facteur_route }) };
+  const liste = candidats({ reglages: r, stations: etat.public.stations, prix: etat.public.prix, depart, rayon: seuils.rayon_recherche_km, facteurRoute: seuils.facteur_route, reseau: etat.reseau });
+  return { depart, ...classerParGain(liste, depart, { litres, consommation: r.consommation, facteurRoute: seuils.facteur_route, routes: routesVers(liste, depart, etat.reseau) }) };
 }
 
 function ouvrirComparer() {
@@ -128,7 +128,7 @@ function ouvrirComparer() {
     return [
       h('div', { class: 'etiquette-litres' }, 'Combien de litres dois-tu mettre ?'),
       h('div', { class: 'choix-litres' }, ...choix.map((l) => h('button', { type: 'button', 'aria-pressed': String(l === litres), onclick: () => { litres = l; f.maj(contenu()); } }, `${F.nombre(l, 0)} L`))),
-      h('p', { class: 'petit discret' }, `Gain net par rapport à la station la plus proche (${nomStation(reference.st)}, ${F.prix(reference.prix)}, à ${F.km(reference.distance_km)}). Le trajet est estimé à partir de la distance à vol d’oiseau.`),
+      h('p', { class: 'petit discret' }, `Gain net par rapport à la station la plus proche (${nomStation(reference.st)}, ${F.prix(reference.prix)}, à ${F.km(reference.distance_km)}). ${reference.par_route ? 'Le trajet suit les vraies rues, aller-retour, sans les ponts à péage ni la circulation du moment.' : 'Le trajet est estimé à partir de la distance à vol d’oiseau.'}`),
       ...liste.slice(0, 8).map((s) => h('button', { class: 'comparee', onclick: () => ouvrirStation(s.cle) },
         h('span', { class: 'rang' }, h('b', {}, nomStation(s.st)), h('b', { class: 'nombre' }, F.dollars(s.gain.net))),
         h('span', { class: 'barre' }, h('span', { style: { width: `${Math.max(2, Math.round((s.gain.net / max) * 100))}%` } })),

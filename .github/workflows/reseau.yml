@@ -21,12 +21,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Télécharger et découper OpenStreetMap
+      - name: Installer osmium
+        run: sudo apt-get update -q && sudo apt-get install -yq osmium-tool
+      - name: Télécharger OpenStreetMap
+        # Geofabrik d'abord ; s'il est trop lent, les mêmes rues par Overpass.
         run: |
-          sudo apt-get update -q && sudo apt-get install -yq osmium-tool
           cd "$RUNNER_TEMP"
-          curl -sSfL --retry 3 -o quebec.osm.pbf https://download.geofabrik.de/north-america/canada/quebec-latest.osm.pbf
-          osmium extract -b -74.60,44.95,-72.50,46.25 quebec.osm.pbf -o zone.osm.pbf
+          if ! curl -sSfL --max-time 240 -o source.osm.pbf https://download.geofabrik.de/north-america/canada/quebec-latest.osm.pbf; then
+            rm -f source.osm.pbf
+            curl -sSf --retry 2 --max-time 420 -A 'plein-pilote-reseau/1.0' -o source.osm --data-urlencode 'data=[out:xml][timeout:300][maxsize:1500000000];way["highway"~"^(motorway|trunk|primary|secondary|tertiary)(_link)?$|^(unclassified|residential|living_street)$"](44.95,-74.60,46.25,-72.50);(._;>;);out body qt;' https://overpass-api.de/api/interpreter
+          fi
+          ls -l source.*
+      - name: Découper
+        run: |
+          cd "$RUNNER_TEMP"
+          if [ -f source.osm ]; then osmium sort source.osm -o zone.osm.pbf; else osmium extract -b -74.60,44.95,-72.50,46.25 source.osm.pbf -o zone.osm.pbf; fi
           osmium tags-filter zone.osm.pbf w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential,living_street -o routes.osm.pbf
           osmium cat routes.osm.pbf -o routes.opl
       - run: node outils/reseau.mjs "$RUNNER_TEMP/routes.opl" routes

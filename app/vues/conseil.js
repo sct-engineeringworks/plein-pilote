@@ -68,7 +68,7 @@ function basDePage(c) {
   const details = h('details', { class: 'pourquoi', open: pourquoiOuvert, ontoggle: (e) => { pourquoiOuvert = e.target.open; } },
     h('summary', {}, 'Pourquoi ce conseil', icone('chevron')),
     pourquoi(c));
-  return [etapesDemarrage(), details, ligneNotification(), h('p', { class: 'pied' }, 'Prix : Régie de l’énergie du Québec. Prévisions : GasWizard. Prix réaliste : CAA-Québec.')];
+  return [etapesDemarrage(), details, ligneNotification(), h('p', { class: 'pied' }, 'Prix : Régie de l’énergie du Québec. Prévisions : GasWizard. Prix réaliste : CAA-Québec. Rues : © OpenStreetMap.')];
 }
 
 export function creerVueConseil(racine) {

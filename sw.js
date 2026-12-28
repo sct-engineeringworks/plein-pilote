@@ -1,20 +1,21 @@
 // Service worker : appli disponible hors connexion, notifications.
-const VERSION = 'pp-1.2.0';
+const VERSION = 'pp-1.3.0';
 const COQUILLE = [
   './', 'index.html', 'manifest.webmanifest',
-  'app/styles.css', 'app/main.js', 'app/config.js', 'app/outils.js', 'app/etat.js', 'app/donnees.js', 'app/github.js', 'app/notifications.js', 'app/courbe.js', 'app/tendance.js',
+  'app/styles.css', 'app/main.js', 'app/config.js', 'app/outils.js', 'app/etat.js', 'app/donnees.js', 'app/github.js', 'app/notifications.js', 'app/courbe.js', 'app/tendance.js', 'app/reseau.js',
   'app/vues/conseil.js', 'app/vues/accueils.js', 'app/vues/carte.js', 'app/vues/stations.js', 'app/vues/demain.js', 'app/vues/reglages.js', 'app/vues/station.js',
-  'moteur/conseil.mjs', 'moteur/gain.mjs', 'moteur/secteurs.mjs', 'moteur/stations.mjs', 'moteur/regie.mjs', 'moteur/temps.mjs', 'moteur/format.mjs', 'moteur/messages.mjs',
+  'moteur/conseil.mjs', 'moteur/gain.mjs', 'moteur/routes.mjs', 'moteur/secteurs.mjs', 'moteur/stations.mjs', 'moteur/regie.mjs', 'moteur/temps.mjs', 'moteur/format.mjs', 'moteur/messages.mjs',
   'app/vendor/leaflet/leaflet.js', 'app/vendor/leaflet/leaflet.css',
   'icones/apple-touch-icon.png', 'icones/icone-192.png', 'icones/icone-512.png', 'icones/favicon-64.png',
 ];
+const ROUTES = 'pp-routes'; // réseau routier : gros fichier, gardé d'une version à l'autre
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(COQUILLE)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((cles) => Promise.all(cles.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((cles) => Promise.all(cles.filter((k) => k !== VERSION && k !== ROUTES).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', (e) => {
@@ -26,6 +27,21 @@ self.addEventListener('fetch', (e) => {
       if (rep.ok) { const copie = rep.clone(); caches.open(`${VERSION}-donnees`).then((c) => c.put(e.request.url.split('?')[0], copie)); }
       return rep;
     }).catch(() => caches.match(e.request.url.split('?')[0])));
+    return;
+  }
+  // Réseau routier : son adresse porte son empreinte, donc une copie gardée reste toujours bonne.
+  if (url.origin === self.location.origin && url.pathname.endsWith('/routes/reseau.bin.gz')) {
+    e.respondWith(caches.open(ROUTES).then(async (c) => {
+      const enCache = await c.match(e.request);
+      if (enCache) return enCache;
+      const rep = await fetch(e.request);
+      if (rep.ok) {
+        const copie = rep.clone();
+        for (const ancienne of await c.keys()) await c.delete(ancienne);
+        c.put(e.request, copie);
+      }
+      return rep;
+    }));
     return;
   }
   // Fichiers de l'appli : copie locale, mise à jour en arrière-plan.
