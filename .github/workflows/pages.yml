@@ -2,7 +2,7 @@ name: Publication de l'appli
 on:
   push:
     branches: [main]
-    paths: ['index.html', 'sw.js', 'manifest.webmanifest', 'app/**', 'moteur/**', 'icones/**', '.github/workflows/pages.yml']
+    paths: ['index.html', 'sw.js', 'manifest.webmanifest', 'app/**', 'moteur/**', 'icones/**', 'routes/**', '.github/workflows/pages.yml']
   workflow_dispatch:
   schedule:
     - cron: '17 9 * * *'
@@ -25,7 +25,7 @@ jobs:
       - name: Assembler le site
         run: |
           mkdir -p _site/donnees
-          cp -r index.html sw.js manifest.webmanifest .nojekyll app moteur icones _site/
+          cp -r index.html sw.js manifest.webmanifest .nojekyll app moteur icones routes _site/
           # Copie de secours des prix (l'appli lit d'abord la version la plus fraîche du dépôt)
           cp donnees/stations.json donnees/actuel.json donnees/recent.json donnees/etat.json _site/donnees/
       - uses: actions/configure-pages@v5
