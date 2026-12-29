@@ -132,6 +132,22 @@ test('règle 4 : jeudi soir sans prévision nette -> plein ce soir', () => {
   assert.equal(off.verdict, 'rien');
 });
 
+test('dimanche soir : aucun plein automatique sans prévision nette', () => {
+  const c = calculerConseil({ maintenant: '2027-01-24T21:30:00Z', reglages, stations, prix, gaswizard: gw('2027-01-25', 0.5) });
+  assert.equal(c.signaux.jour.nom, 'dimanche');
+  assert.equal(c.verdict, 'rien');
+  assert.equal(calculerConseil({ maintenant: '2027-01-24T21:30:00Z', reglages, stations, prix, gaswizard: gw('2027-01-25', 3) }).verdict, 'plein');
+});
+
+test('matin : avis d’éviter le plein, créneau du soir mesuré', () => {
+  const base = { reglages, stations, prix, gaswizard: gw('2027-01-27', 3) };
+  const matin = calculerConseil({ ...base, maintenant: '2027-01-26T13:00:00Z' });
+  assert.match(matin.avis_matin, /Évite le matin, environ 7 ¢\/L plus cher que le soir/);
+  assert.equal(matin.heure_plein.statut, 'mesurée');
+  assert.equal(calculerConseil({ ...base, maintenant: mardi1630 }).avis_matin, null);
+  assert.equal(calculerConseil({ ...base, maintenant: '2027-01-26T17:00:00Z' }).avis_matin, null); // midi
+});
+
 test('source indisponible : le conseil le dit et n’invente aucun prix', () => {
   const c = calculerConseil({ maintenant: mardi1630, reglages, stations, prix, collecte: '2027-01-26T15:00:00Z', gaswizard: { etat: { erreur: 'HTTP 503', echecs_depuis: '2027-01-26T17:00:00Z' } } });
   assert.equal(c.sources.gaswizard, 'erreur');

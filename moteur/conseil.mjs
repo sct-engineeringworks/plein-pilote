@@ -40,8 +40,12 @@ export const SEUILS_DEFAUT = Object.freeze({
 
 export const ACCUEILS = Object.freeze(['verte', 'route', 'courbe']);
 
-// Creux habituel de la soirée, d'après les premiers relevés (25 au 27 décembre 2026) : à confirmer au calibrage.
+// Creux de la soirée, mesuré du 13 au 28 décembre 2026 (714 stations à 40 km ou moins de Montréal) :
+// à 20 h, environ 7 ¢/L de moins qu'à 7 h, 16 jours sur 16. À revoir avec des relevés hors des Fêtes.
 export const CRENEAU_SOIR = Object.freeze({ debut: '18:00', fin: '22:30' });
+
+// Le matin est le moment le plus cher : les prix remontent peu après minuit et ne redescendent qu'au fil du jour.
+export const MATIN = Object.freeze({ debut: '00:30', fin: '12:00', ecart: 7 });
 
 export const VERDICTS = Object.freeze({
   plein: 'Fais le plein ce soir',
@@ -296,7 +300,6 @@ export function calculerConseil(entree) {
   const gw = signalGasWizard(entree.gaswizard, ici, r.carburant, seuils);
   const regionStation = station ? regionCaa(entree.stations?.[station.cle]) : regionCaa(Object.values(entree.stations ?? {})[0]);
   const caa = signalCaa(entree.caa, regionStation, ici, r.carburant, seuils);
-  const jeudiOuDimanche = ici.jour === 4 || ici.jour === 0;
 
   let verdict = 'rien';
   let regle = 'aucune';
@@ -329,12 +332,10 @@ export function calculerConseil(entree) {
     titre = 'Attends si tu peux';
     regle = 'caa';
     raison = `Les prix affichés dépassent de ${F.cents(caa.ecart)} le prix réaliste de CAA-Québec : attends si ton réservoir le permet.`;
-  } else if (active('jour') && jeudiOuDimanche && ['stable', 'en_attente', 'absent', 'ancien', 'erreur'].includes(gw.etat)) {
+  } else if (active('jour') && ici.jour === 4 && ['stable', 'en_attente', 'absent', 'ancien', 'erreur'].includes(gw.etat)) {
     verdict = 'plein';
     regle = 'jour';
-    raison = ici.jour === 4
-      ? 'Jeudi soir sans prévision nette : les hausses du vendredi sont fréquentes à Montréal.'
-      : 'Dimanche soir sans prévision nette : règle du jour de la semaine.';
+    raison = 'Jeudi soir sans prévision nette : les hausses du vendredi sont fréquentes à Montréal.';
   } else {
     raison = gw.etat === 'stable' ? 'Prix stables prévus demain.'
       : gw.etat === 'en_attente' ? 'Pas encore de prévision pour demain.'
@@ -348,10 +349,14 @@ export function calculerConseil(entree) {
     annonce = `${premiereMaj(mesure.resume ?? 'la taxe baisse')} d’environ ${F.cents(mesure.effet)}/L le ${F.date(mesure.date)}.`;
   }
 
-  const statutHeure = regles.heure_soir === 'confirmee' ? 'mesurée' : regles.heure_soir === 'desactivee' ? null : 'à vérifier';
+  const statutHeure = regles.heure_soir === 'desactivee' ? null : 'mesurée';
   const heurePlein = verdict === 'plein'
     ? (statutHeure ? { texte: `Le soir, entre ${F.heure(CRENEAU_SOIR.debut)} et ${F.heure(CRENEAU_SOIR.fin)}`, statut: statutHeure } : { texte: 'Ce soir, avant minuit', statut: 'établie' })
     : null;
+
+  const conseilMatin = statutHeure ? `Évite le matin, environ ${F.nombre(MATIN.ecart, 0)} ¢/L plus cher que le soir.` : null;
+  const matin = ici.minutes >= enMinutes(MATIN.debut) && ici.minutes < enMinutes(MATIN.fin);
+  const avisMatin = matin && verdict !== 'pause' ? conseilMatin : null;
 
   const alertes = [];
   if (regie.etat !== 'ok') alertes.push(regie.texte);
@@ -372,6 +377,8 @@ export function calculerConseil(entree) {
     regle_statut: REGLES[regle].statut,
     annonce,
     heure_plein: heurePlein,
+    conseil_matin: conseilMatin,
+    avis_matin: avisMatin,
     depart,
     station,
     phrase_station: phraseStation(station, r.carburant),

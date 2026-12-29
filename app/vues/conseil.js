@@ -3,6 +3,7 @@ import { h, remplacer, icone } from '../outils.js';
 import { etat, ecouter, prochaineNotification, appareil } from '../etat.js';
 import { local } from '../../moteur/temps.mjs';
 import * as F from '../../moteur/format.mjs';
+import { CRENEAU_SOIR } from '../../moteur/conseil.mjs';
 import { creerAccueil, habiller, grandEcran } from './accueils.js';
 import { permission } from '../notifications.js';
 
@@ -41,7 +42,8 @@ function pourquoi(c) {
         : etat.prive.connecte ? 'Aucune mesure annoncée.' : 'Relie le dépôt privé pour suivre les mesures.'),
       signal('Prévision GasWizard', POINT_GW[c.signaux.gaswizard.etat] ?? 'neutre', etat.prive.connecte || c.signaux.gaswizard.etat !== 'absent' ? c.signaux.gaswizard.texte : 'Relie le dépôt privé pour lire la prévision.'),
       signal('Prix réaliste CAA-Québec', POINT_CAA[c.signaux.caa.etat] ?? 'neutre', etat.prive.connecte || c.signaux.caa.etat !== 'absent' ? c.signaux.caa.texte : 'Relie le dépôt privé pour lire la CAA.'),
-      signal('Jour de la semaine', [0, 4].includes(c.signaux.jour.jour) ? 'attention' : 'neutre', `${premiereMaj(c.signaux.jour.nom)}${[0, 4].includes(c.signaux.jour.jour) ? ' : soir à surveiller.' : '.'}`),
+      signal('Jour de la semaine', c.signaux.jour.jour === 4 ? 'attention' : 'neutre', `${premiereMaj(c.signaux.jour.nom)}${c.signaux.jour.jour === 4 ? ' : soir à surveiller.' : '.'}`),
+      c.conseil_matin ? signal('Heure du plein (mesurée)', 'ok', `Creux habituel de ${F.heure(CRENEAU_SOIR.debut)} à ${F.heure(CRENEAU_SOIR.fin)}. ${c.conseil_matin}`) : null,
       signal('Prix des stations', c.sources.regie.etat === 'ok' ? 'ok' : 'erreur', c.sources.regie.texte)),
   ];
 }
@@ -59,6 +61,7 @@ function ligneNotification() {
 function avis(c) {
   return [
     etat.prive.erreur ? h('div', { class: 'encadre attention' }, icone('alerte'), etat.prive.erreur) : null,
+    c.avis_matin ? h('div', { class: 'encadre info' }, icone('horloge'), c.avis_matin) : null,
     ...(c.alertes ?? []).filter((a) => !/Choisis tes secteurs|Aucune station/.test(a)).map((a) => h('div', { class: 'encadre attention' }, icone('alerte'), a)),
   ].filter(Boolean);
 }

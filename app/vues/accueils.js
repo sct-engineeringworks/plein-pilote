@@ -155,7 +155,7 @@ function blocCourbe(t) {
       t.matin ? h('span', {}, h('b', {}, F.prix(t.matin)), ' ce matin') : h('span'),
       h('span', {}, h('b', { class: 'actuel' }, F.prix(t.maintenant)), ' maintenant')),
     courbeDuJour(t, grandEcran.matches ? { largeur: 620, hauteur: 260 } : { largeur: 350, hauteur: 165 }),
-    h('p', { class: 'note' }, `Prix moyen ${t.rayon ? `à ${t.rayon} km ou moins` : 'de tes secteurs'}. Bande : creux du soir, à confirmer.${t.suite.length ? ' Pointillé : tendance des 2 derniers jours.' : ''}`));
+    h('p', { class: 'note' }, `Prix moyen ${t.rayon ? `à ${t.rayon} km ou moins` : 'de tes secteurs'}. Bande : creux du soir.${t.suite.length ? ' Pointillé : tendance des 2 derniers jours.' : ''}`));
 }
 
 const tendance = () => tendanceDuJour(etat.public, etat.reglages, etat.position);
