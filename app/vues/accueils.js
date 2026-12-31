@@ -167,7 +167,7 @@ function accueilVerte(racine) {
       const t = tendance();
       const minutes = local().minutes;
       const titre = c.verdict === 'plein' && minutes < FIN_SOIR ? `${c.titre}, avant ${F.heure(CRENEAU_SOIR.fin)}` : c.titre;
-      const sous = c.regle === 'aucune' ? phraseMatin(t) ?? c.raison : c.raison;
+      const sous = [c.raison, c.regle === 'aucune' ? phraseMatin(t) : null].filter(Boolean).join(' ');
       remplacer(racine,
         h('div', { class: 'panneau-principal' }, h('div', { class: 'dedans' },
           h('div', { class: 'haut-accueil' }, h('span', {}, dateDuJour()), boutonDepart(c)),

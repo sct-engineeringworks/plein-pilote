@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calculerConseil, choisirStation, candidats, effetPompe, prochaineMesure, etatPause, signalGasWizard } from '../moteur/conseil.mjs';
+import { calculerConseil, choisirStation, candidats, effetPompe, prochaineMesure, variationDepuisHier, REGLAGES_DEFAUT, etatPause, signalGasWizard } from '../moteur/conseil.mjs';
 import { dansSecteur, secteurPredefini, SECTEURS } from '../moteur/secteurs.mjs';
 import { notifConseil, notifMesure, notifRappelSoir } from '../moteur/messages.mjs';
 import { local } from '../moteur/temps.mjs';
@@ -160,8 +160,36 @@ test('source indisponible : le conseil le dit et n’invente aucun prix', () => 
 
 test('textes des notifications', () => {
   const c = calculerConseil({ maintenant: mardi1630, reglages, stations, prix, gaswizard: gw('2027-01-27', 3) });
-  assert.deepEqual(notifConseil(c), { type: 'conseil', titre: 'Fais le plein ce soir', corps: 'Hausse de 3 ¢ prévue demain (GasWizard). Moins cher dans Laval : 146,9 ¢.', tag: 'conseil-2027-01-26' });
+  assert.deepEqual(notifConseil(c), { type: 'conseil', titre: 'Fais le plein ce soir', corps: 'Hausse de 3 ¢ prévue demain (GasWizard). Ça vaut la peine même s’il te reste de l’essence. Moins cher dans Laval : 146,9 ¢.', tag: 'conseil-2027-01-26' });
   assert.match(notifRappelSoir(c).corps, /maintenant à 146,9 ¢, dans Laval/);
   const m = prochaineMesure([{ id: 'x', date: '2027-04-01', variation_taxe: 5, resume: 'l’accise fédérale augmente' }], local('2027-03-31T21:00:00Z'));
   assert.equal(notifMesure(m, '2027-03-31', { veille: true }).corps, 'Demain à 0 h 01, l’accise fédérale augmente d’environ 5,7 ¢/L. Fais le plein ce soir.');
+});
+
+test('conseil par défaut à 18 h', () => assert.equal(REGLAGES_DEFAUT.heure_conseil, '18:00'));
+
+test('baisse prévue : attendre demain soir, pas plus', () => {
+  const c = calculerConseil({ maintenant: mardi1630, reglages, stations, prix, gaswizard: gw('2027-01-27', -4) });
+  assert.equal(c.titre, 'Attends demain soir');
+  assert.match(c.raison, /Fais le plein demain soir, sans attendre plus longtemps/);
+});
+
+test('sans signal : aucune raison d’attendre ni de se presser', () => {
+  for (const g of [gw('2027-01-27', 0), gw('2027-01-26', 0), null, { etat: { erreur: 'x', echecs_depuis: 'y' } }]) {
+    assert.match(calculerConseil({ maintenant: mardi1630, reglages, stations, prix, gaswizard: g }).raison, /aucune raison d’attendre ni de te presser/);
+  }
+});
+
+test('hausse déjà passée : signalée sans changer le verdict, et jamais par-dessus un vrai signal', () => {
+  const hier = Date.parse(mardi1630) / 6e4 - 1440;
+  // Hier à la même heure : 4 ¢ de moins ; un prix d’il y a 20 h ne doit pas servir de référence.
+  const recent = Object.fromEntries(['a', 'b', 'c'].map((k) => [k, [[hier - 60, prix[k][0] - 4, null, null], [hier + 240, prix[k][0] - 9, null, null], [hier + 900, prix[k][0], null, null]]]));
+  const base = { maintenant: mardi1630, collecte: mardi1630, reglages, stations, prix, recent };
+  const c = calculerConseil({ ...base, gaswizard: gw('2027-01-27', 0) });
+  assert.equal(c.signaux.depuis_hier, 4);
+  assert.equal(c.verdict, 'rien');
+  assert.match(c.raison, /La hausse d’environ 4 ¢ depuis hier est faite : attendre ne la fait généralement pas redescendre/);
+  assert.match(calculerConseil({ ...base, gaswizard: gw('2027-01-27', -3) }).raison, /^Baisse de 3 ¢/);
+  assert.doesNotMatch(calculerConseil({ ...base, collecte: '2027-01-26T15:00:00Z' }).raison, /hausse/, 'prix trop vieux');
+  assert.equal(variationDepuisHier([{ cle: 'a', prix: 150 }], recent, mardi1630), null, 'trop peu de stations');
 });

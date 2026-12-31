@@ -14,7 +14,7 @@ export function notifMiseAJour(c, avant) {
   const v = c.signaux?.gaswizard?.variation;
   let corps;
   if (memeVerdict && Number.isFinite(v) && c.regle === 'gaswizard') {
-    corps = `La ${v > 0 ? 'hausse' : 'baisse'} prévue passe à ${F.cents(v)}. ${c.verdict === 'plein' ? 'Fais le plein ce soir.' : 'Attends demain.'}`;
+    corps = `La ${v > 0 ? 'hausse' : 'baisse'} prévue passe à ${F.cents(v)}. ${c.verdict === 'plein' ? 'Fais le plein ce soir.' : 'Attends demain soir, puis fais le plein.'}`;
   } else {
     corps = `${c.titre}. ${c.raison}`;
   }

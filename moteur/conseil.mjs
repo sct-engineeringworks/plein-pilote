@@ -13,7 +13,7 @@ export const NOM_CARBURANT = { regulier: 'régulier', super: 'super', diesel: 'd
 
 export const REGLAGES_DEFAUT = Object.freeze({
   version: 1,
-  heure_conseil: '16:30',
+  heure_conseil: '18:00', // après la prévision de GasWizard (lue vers 17 h 25) et au début du creux du soir
   jours_actifs: [0, 1, 2, 3, 4, 5, 6],
   seulement_si_action: true,
   rappel_soir: true,
@@ -35,7 +35,7 @@ export const REGLAGES_DEFAUT = Object.freeze({
 });
 
 export const SEUILS_DEFAUT = Object.freeze({
-  mesure: 3, gaswizard: 2, caa: 5, detour_dollars: 1, rayon_recherche_km: 12, facteur_route: 1.3, baisse_soir: 2,
+  mesure: 3, gaswizard: 2, caa: 5, hausse_passee: 3, detour_dollars: 1, rayon_recherche_km: 12, facteur_route: 1.3, baisse_soir: 2,
 });
 
 export const ACCUEILS = Object.freeze(['verte', 'route', 'courbe']);
@@ -49,7 +49,7 @@ export const MATIN = Object.freeze({ debut: '00:30', fin: '12:00', ecart: 7 });
 
 export const VERDICTS = Object.freeze({
   plein: 'Fais le plein ce soir',
-  attendre: 'Attends demain',
+  attendre: 'Attends demain soir',
   minimum: 'Mets le minimum',
   rien: 'Rien de spécial',
   pause: 'En pause',
@@ -65,8 +65,11 @@ export const REGLES = Object.freeze({
   aucune: { nom: 'Aucun signal', statut: 'établie' },
 });
 
+const MIN_STATIONS_VARIATION = 3;
+
 const premiereMaj = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const arrondi = (x) => Math.round(x * 10) / 10;
+const SANS_RAISON = 'aucune raison d’attendre ni de te presser';
 
 export function reglagesComplets(r) {
   const d = REGLAGES_DEFAUT;
@@ -255,6 +258,21 @@ export function signalCaa(lecture, region, ici, carburant = 'regulier', seuils =
   return { ...base, etat: 'normal', texte: `À ${region}, le prix moyen affiché (${F.prix(reg.moyen)}) est proche du prix réaliste de CAA-Québec (${F.prix(reg.realiste)}).` };
 }
 
+/**
+ * Variation moyenne depuis la veille à la même heure, en ¢/L, sur les mêmes stations ; null sans assez de relevés.
+ * recent : { cle: [[minute UTC, régulier, super, diesel], …] }, une entrée par changement de prix.
+ */
+export function variationDepuisHier(liste, recent, maintenant, carburant = 'regulier') {
+  const hier = Math.floor(new Date(maintenant).getTime() / 6e4) - 1440;
+  const i = (INDICE[carburant] ?? 0) + 1;
+  const ecarts = [];
+  for (const c of liste ?? []) {
+    const avant = (recent?.[c.cle] ?? []).filter((p) => p[0] <= hier && Number.isFinite(p[i])).at(-1);
+    if (avant) ecarts.push(c.prix - avant[i]);
+  }
+  return ecarts.length >= MIN_STATIONS_VARIATION ? arrondi(ecarts.reduce((a, b) => a + b, 0) / ecarts.length) : null;
+}
+
 /** Âge des prix de la Régie. */
 export function etatRegie(collecte, maintenant) {
   if (!collecte) return { etat: 'absent', age_min: null, texte: 'Prix des stations indisponibles.' };
@@ -278,7 +296,8 @@ export function phraseStation(station, carburant = 'regulier') {
 
 /**
  * Conseil du jour.
- * entree : { maintenant, reglages, stations, prix, collecte, gaswizard, caa, mesures, pleins, calibrage, position, reseau }
+ * entree : { maintenant, reglages, stations, prix, collecte, gaswizard, caa, mesures, pleins, calibrage, position, reseau, recent }
+ * recent : changements de prix des derniers jours ; sans eux, la hausse déjà passée n'est pas signalée.
  * reseau : réseau routier lu par routes.mjs ; sans lui, les trajets sont estimés à vol d'oiseau.
  */
 export function calculerConseil(entree) {
@@ -302,6 +321,9 @@ export function calculerConseil(entree) {
   const regionStation = station ? regionCaa(entree.stations?.[station.cle]) : regionCaa(Object.values(entree.stations ?? {})[0]);
   const caa = signalCaa(entree.caa, regionStation, ici, r.carburant, seuils);
 
+  const depuisHier = regie.etat === 'ok' ? variationDepuisHier(liste, entree.recent, maintenant, r.carburant) : null;
+  const hausse = depuisHier !== null && depuisHier >= seuils.hausse_passee ? depuisHier : null;
+
   let verdict = 'rien';
   let regle = 'aucune';
   let raison;
@@ -323,21 +345,24 @@ export function calculerConseil(entree) {
   } else if (active('gaswizard') && gw.etat === 'hausse') {
     verdict = 'plein';
     regle = 'gaswizard';
-    raison = `Hausse de ${F.cents(gw.variation)} prévue demain (GasWizard).`;
+    raison = `Hausse de ${F.cents(gw.variation)} prévue demain (GasWizard). Ça vaut la peine même s’il te reste de l’essence.`;
   } else if (active('gaswizard') && gw.etat === 'baisse') {
     verdict = 'attendre';
     regle = 'gaswizard';
-    raison = `Baisse de ${F.cents(gw.variation)} prévue demain (GasWizard).`;
+    raison = `Baisse de ${F.cents(gw.variation)} prévue demain (GasWizard). Fais le plein demain soir, sans attendre plus longtemps.`;
   } else if (active('caa') && caa.etat === 'cher') {
     verdict = 'attendre';
     titre = 'Attends si tu peux';
     regle = 'caa';
     raison = `Les prix affichés dépassent de ${F.cents(caa.ecart)} le prix réaliste de CAA-Québec : attends si ton réservoir le permet.`;
   } else {
-    raison = gw.etat === 'stable' ? 'Prix stables prévus demain.'
-      : gw.etat === 'en_attente' ? 'Pas encore de prévision pour demain.'
-        : gw.etat === 'erreur' ? 'GasWizard est illisible : aucun autre signal net aujourd’hui.'
-          : 'Aucun signal net aujourd’hui.';
+    // Sur 962 jours de prix à Montréal, attendre sans signal revient à pile ou face, et une hausse de 3 ¢ ou plus
+    // n'était effacée cinq jours ouvrables plus tard que 21 % du temps.
+    raison = gw.etat === 'stable' ? `Prix stables prévus demain : ${SANS_RAISON}.`
+      : gw.etat === 'en_attente' ? `Pas encore de prévision pour demain. Pour l’instant, ${SANS_RAISON}.`
+        : gw.etat === 'erreur' ? `GasWizard est illisible. Sans autre signal, ${SANS_RAISON}.`
+          : `Aucun signal net aujourd’hui : ${SANS_RAISON}.`;
+    if (hausse !== null) raison = `${gw.etat === 'stable' ? 'Prix stables prévus demain. ' : ''}La hausse d’environ ${F.cents(hausse)} depuis hier est faite : attendre ne la fait généralement pas redescendre.`;
   }
 
   if (mesure && mesure.effet > 0 && Math.abs(mesure.effet) >= seuils.mesure && mesure.jours >= 2 && mesure.jours <= 7) {
@@ -382,7 +407,7 @@ export function calculerConseil(entree) {
     autres,
     par_secteur: parSecteur,
     carburant: r.carburant,
-    signaux: { mesure, gaswizard: gw, caa, jour: { jour: ici.jour, nom: F.JOURS[ici.jour] } },
+    signaux: { mesure, gaswizard: gw, caa, depuis_hier: depuisHier, jour: { jour: ici.jour, nom: F.JOURS[ici.jour] } },
     sources: { regie, gaswizard: gw.etat, caa: caa.etat },
     pause,
     alertes,

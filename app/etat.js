@@ -42,6 +42,7 @@ export function recalculer() {
     reglages: etat.reglages,
     stations: etat.public?.stations ?? {},
     prix: etat.public?.prix ?? {},
+    recent: etat.public?.recent ?? {},
     collecte: etat.public?.collecte ?? null,
     gaswizard: etat.prive.gaswizard,
     caa: etat.prive.caa,
