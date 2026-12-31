@@ -42,7 +42,6 @@ function pourquoi(c) {
         : etat.prive.connecte ? 'Aucune mesure annoncée.' : 'Relie le dépôt privé pour suivre les mesures.'),
       signal('Prévision GasWizard', POINT_GW[c.signaux.gaswizard.etat] ?? 'neutre', etat.prive.connecte || c.signaux.gaswizard.etat !== 'absent' ? c.signaux.gaswizard.texte : 'Relie le dépôt privé pour lire la prévision.'),
       signal('Prix réaliste CAA-Québec', POINT_CAA[c.signaux.caa.etat] ?? 'neutre', etat.prive.connecte || c.signaux.caa.etat !== 'absent' ? c.signaux.caa.texte : 'Relie le dépôt privé pour lire la CAA.'),
-      signal('Jour de la semaine', c.signaux.jour.jour === 4 ? 'attention' : 'neutre', `${premiereMaj(c.signaux.jour.nom)}${c.signaux.jour.jour === 4 ? ' : soir à surveiller.' : '.'}`),
       c.conseil_matin ? signal('Heure du plein (mesurée)', 'ok', `Creux habituel de ${F.heure(CRENEAU_SOIR.debut)} à ${F.heure(CRENEAU_SOIR.fin)}. ${c.conseil_matin}`) : null,
       signal('Prix des stations', c.sources.regie.etat === 'ok' ? 'ok' : 'erreur', c.sources.regie.texte)),
   ];

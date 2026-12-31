@@ -60,7 +60,8 @@ export const REGLES = Object.freeze({
   mesure: { nom: 'Mesure fiscale dans les 3 jours', statut: 'établie' },
   gaswizard: { nom: 'Prévision GasWizard pour demain', statut: 'à vérifier' },
   caa: { nom: 'Prix réaliste de CAA-Québec', statut: 'à vérifier' },
-  jour: { nom: 'Jour de la semaine', statut: 'à vérifier' },
+  // Aucune règle par jour de la semaine : sur 23 jeudis (prix moyens quotidiens de Montréal, 2023 à 2026),
+  // le vendredi a monté d'au moins 2 ¢ 4 fois et baissé d'au moins 2 ¢ 5 fois. Dimanche : retiré en 1.3.1.
   aucune: { nom: 'Aucun signal', statut: 'établie' },
 });
 
@@ -332,10 +333,6 @@ export function calculerConseil(entree) {
     titre = 'Attends si tu peux';
     regle = 'caa';
     raison = `Les prix affichés dépassent de ${F.cents(caa.ecart)} le prix réaliste de CAA-Québec : attends si ton réservoir le permet.`;
-  } else if (active('jour') && ici.jour === 4 && ['stable', 'en_attente', 'absent', 'ancien', 'erreur'].includes(gw.etat)) {
-    verdict = 'plein';
-    regle = 'jour';
-    raison = 'Jeudi soir sans prévision nette : les hausses du vendredi sont fréquentes à Montréal.';
   } else {
     raison = gw.etat === 'stable' ? 'Prix stables prévus demain.'
       : gw.etat === 'en_attente' ? 'Pas encore de prévision pour demain.'

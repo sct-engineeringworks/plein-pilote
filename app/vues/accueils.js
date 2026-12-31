@@ -167,7 +167,7 @@ function accueilVerte(racine) {
       const t = tendance();
       const minutes = local().minutes;
       const titre = c.verdict === 'plein' && minutes < FIN_SOIR ? `${c.titre}, avant ${F.heure(CRENEAU_SOIR.fin)}` : c.titre;
-      const sous = ['jour', 'aucune'].includes(c.regle) ? phraseMatin(t) ?? c.raison : c.raison;
+      const sous = c.regle === 'aucune' ? phraseMatin(t) ?? c.raison : c.raison;
       remplacer(racine,
         h('div', { class: 'panneau-principal' }, h('div', { class: 'dedans' },
           h('div', { class: 'haut-accueil' }, h('span', {}, dateDuJour()), boutonDepart(c)),
@@ -187,7 +187,7 @@ function momentDuJour(c) {
   if (minutes < FIN_SOIR) {
     const reste = FIN_SOIR - minutes;
     const duree = reste >= 60 ? `${Math.floor(reste / 60)} h${reste % 60 ? ` ${String(reste % 60).padStart(2, '0')}` : ''}` : `${reste} min`;
-    return { titre: 'C’est le bon moment', sous: `${c.regle === 'jour' ? '' : `${c.raison} `}Il reste environ ${duree} avant la remontée habituelle des prix.` };
+    return { titre: 'C’est le bon moment', sous: `${c.raison} Il reste environ ${duree} avant la remontée habituelle des prix.` };
   }
   return { titre: c.titre, sous: `${c.raison} Les prix remontent souvent après ${F.heure(CRENEAU_SOIR.fin)}.` };
 }

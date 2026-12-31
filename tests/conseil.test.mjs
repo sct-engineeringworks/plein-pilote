@@ -123,13 +123,14 @@ test('règle 3 : CAA, prix affiché 5 ¢ au-dessus du réaliste -> attends si tu
   assert.equal(c.titre, 'Attends si tu peux');
 });
 
-test('règle 4 : jeudi soir sans prévision nette -> plein ce soir', () => {
+test('jeudi soir : aucun plein automatique sans prévision nette, plein si hausse prévue', () => {
   const c = calculerConseil({ maintenant: jeudi1630, reglages, stations, prix, gaswizard: gw('2027-01-29', 0.5) });
-  assert.equal(c.verdict, 'plein');
-  assert.equal(c.regle, 'jour');
-  assert.equal(c.heure_plein.texte, 'Le soir, entre 18 h et 22 h 30');
-  const off = calculerConseil({ maintenant: jeudi1630, reglages, stations, prix, gaswizard: gw('2027-01-29', 0.5), calibrage: { regles: { jour: 'desactivee' } } });
-  assert.equal(off.verdict, 'rien');
+  assert.equal(c.verdict, 'rien');
+  assert.equal(c.regle, 'aucune');
+  assert.equal(calculerConseil({ maintenant: jeudi1630, reglages, stations, prix }).verdict, 'rien');
+  const hausse = calculerConseil({ maintenant: jeudi1630, reglages, stations, prix, gaswizard: gw('2027-01-29', 3) });
+  assert.equal(hausse.regle, 'gaswizard');
+  assert.equal(hausse.heure_plein.texte, 'Le soir, entre 18 h et 22 h 30');
 });
 
 test('dimanche soir : aucun plein automatique sans prévision nette', () => {
